@@ -6,8 +6,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.mail.crypto import Cipher
-from app.mail.imap import RawMail
+from app.apps.tasks.mail.crypto import Cipher
+from app.apps.tasks.mail.imap import RawMail
 from tests.fake_claude import FakeClaude
 from tests.fake_gmail import MAIL_KEY, FakeGmail, raw_mail
 from tests.integration.conftest import Supa

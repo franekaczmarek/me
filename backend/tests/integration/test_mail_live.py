@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
-from app.mail.imap import Gmail, RawMail
+from app.apps.tasks.mail.imap import Gmail, RawMail
 from tests.fake_gmail import FakeGmail, raw_mail
 from tests.integration.conftest import Supa
 

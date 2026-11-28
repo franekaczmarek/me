@@ -6,7 +6,7 @@ import pytest
 from cryptography.fernet import Fernet
 
 from app.core.config import get_settings
-from app.mail.imap import MailLoginError, RawMail, Unread, get_gmail
+from app.apps.tasks.mail.imap import MailLoginError, RawMail, Unread, get_gmail
 from app.main import app
 
 MAIL_KEY = Fernet.generate_key().decode()
