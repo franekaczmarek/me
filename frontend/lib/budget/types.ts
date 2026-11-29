@@ -184,3 +184,30 @@ export type Balances = { people: BalancePerson[]; debts: Debt[]; unspent_deposit
 
 export type SettlementInput = { from_user_id: string; to_user_id: string; amount: string; date: string; note?: string };
 export type Settlement = SettlementInput & { id: string; ledger_id: string; note: string; created_at: string };
+
+export type ImportRow = {
+  index: number;
+  date: string;
+  amount: string;
+  description: string;
+  payee: string;
+  dedupe_hash: string;
+  /** Already in the account: not imported again. */
+  duplicate: boolean;
+};
+
+export type StatementImport = {
+  id: string;
+  ledger_id: string;
+  account_id: string;
+  file_name: string;
+  bank: string;
+  status: "review" | "done";
+  rows: ImportRow[];
+  skipped: number;
+  imported: number;
+  created_at: string;
+  imported_at: string | null;
+};
+
+export type ConfirmRow = { index: number; include?: boolean; category_id?: string | null; description?: string };

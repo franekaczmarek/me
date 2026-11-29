@@ -81,6 +81,9 @@ export async function supabaseRest(page: Page, request: APIRequestContext) {
     },
     update: (table: string, id: string, data: object) => request.patch(`${url}/${table}?id=eq.${id}`, { headers, data }),
     delete: (table: string, id: string) => request.delete(`${url}/${table}?id=eq.${id}`, { headers }),
+    /** Deletes the rows matching PostgREST filters, e.g. { ledger_id: "eq.…" }. */
+    remove: (table: string, filters: Record<string, string>) =>
+      request.delete(`${url}/${table}?${new URLSearchParams(filters)}`, { headers }),
   };
 }
 

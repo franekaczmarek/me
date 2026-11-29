@@ -38,6 +38,20 @@ def get_claude(user: CurrentUserDep) -> anthropic.Anthropic:
 ClaudeDep = Annotated[anthropic.Anthropic, Depends(get_claude)]
 
 
+def get_claude_if_set(user: CurrentUserDep) -> anthropic.Anthropic | None:
+    """Like get_claude, but None without an API key: for endpoints that need Claude only sometimes.
+
+    Overridden in tests (with get_claude).
+    """
+    settings = get_settings()
+    if not settings.anthropic_api_key:
+        return None
+    return _client(settings.anthropic_api_key, settings.anthropic_workspace_id)
+
+
+OptionalClaudeDep = Annotated[anthropic.Anthropic | None, Depends(get_claude_if_set)]
+
+
 def ask_structured[T: BaseModel](
     client: anthropic.Anthropic,
     *,

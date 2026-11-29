@@ -1,0 +1,14 @@
+"Lista transakcji"
+"Dokument nr 0123456/26"
+"Wygenerowany dnia: 2026-04-01"
+
+"Dane U¿ytkownika:";"JAN KOWALSKI"
+"Rachunek:";"Konto Direct";"PL00 1050 0000 0000 0000 0000 0000"
+
+"Data transakcji";"Data ksiêgowania";"Dane kontrahenta";"Tytu³";"Nr rachunku";"Nazwa banku";"Szczegó³y";"Nr transakcji";"Kwota transakcji (waluta rachunku)";"Waluta";"Kwota blokady/zwolnienie blokady";"Waluta";"Kwota p³atnoœci w walucie";"Waluta";"Konto";"Saldo po transakcji";"Waluta";"";"";
+2026-03-02;2026-03-03;" LIDL KRAKOW UL.  KRAKOW PL";"P³atnoœæ kart¹ 01.03.2026 Nr karty 4246xx1234";"";"";"TR.KART";"202603020001";-54,20;PLN;;;;;"Konto Direct";3145,80;PLN;;;
+2026-03-05;2026-03-05;"ACME SP. Z O.O. UL. PROSTA 1 00-001 WARSZAWA";"WYNAGRODZENIE 02/2026";"'22222222222222222222222222'";"BANK";"PRZELEW";"202603050002";8450,00;PLN;;;;;"Konto Direct";11595,80;PLN;;;
+2026-03-06;2026-03-06;"PGNIG OBRÓT DETALICZNY";"FAKTURA 1234/2026 GAZ";"'33333333333333333333333333'";"BANK";"PRZELEW";"202603060003";-187,34;PLN;;;;;"Konto Direct";11408,46;PLN;;;
+2026-03-07;;"";"Blokada: SPOTIFY";"";"";"TR.KART";"";;;-23,99;PLN;;;"Konto Direct";;;;;
+
+"Dokument ma charakter informacyjny"

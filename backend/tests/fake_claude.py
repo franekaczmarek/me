@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.auth import CurrentUserDep
-from app.core.claude import get_claude
+from app.core.claude import get_claude, get_claude_if_set
 from app.main import app
 
 
@@ -40,5 +40,7 @@ def claude() -> Iterator[FakeClaude]:
         return fake
 
     app.dependency_overrides[get_claude] = override
+    app.dependency_overrides[get_claude_if_set] = override
     yield fake
     app.dependency_overrides.pop(get_claude, None)
+    app.dependency_overrides.pop(get_claude_if_set, None)

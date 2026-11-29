@@ -7,12 +7,14 @@ import type {
   Balances,
   Category,
   CategoryInput,
+  ConfirmRow,
   Ledger,
   MonthSummary,
   Occurrence,
   Recurring,
   RecurringInput,
   Settlement,
+  StatementImport,
   SettlementInput,
   Transaction,
   TransactionFilters,
@@ -92,6 +94,15 @@ export const budgetApi = {
   settle: (ledgerId: string, input: SettlementInput) =>
     api<Settlement>(`/budget/ledgers/${ledgerId}/settlements`, json("POST", input)),
   deleteSettlement: (id: string) => api<void>(`/budget/settlements/${id}`, json("DELETE")),
+  uploadStatement: (ledgerId: string, accountId: string, file: File) => {
+    const form = new FormData();
+    form.append("account_id", accountId);
+    form.append("file", file);
+    return api<StatementImport>(`/budget/ledgers/${ledgerId}/imports`, { method: "POST", body: form });
+  },
+  imports: (ledgerId: string) => api<StatementImport[]>(`/budget/ledgers/${ledgerId}/imports`),
+  confirmImport: (id: string, rows: ConfirmRow[]) => api<StatementImport>(`/budget/imports/${id}/confirm`, json("POST", { rows })),
+  deleteImport: (id: string) => api<void>(`/budget/imports/${id}`, json("DELETE")),
   trend: (ledgerId: string, end: string, months = 12) =>
     api<TrendPoint[]>(`/budget/ledgers/${ledgerId}/trend${query({ end, months })}`),
 };

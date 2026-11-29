@@ -1,0 +1,5 @@
+"Data operacji","Data waluty","Typ transakcji","Kwota","Waluta","Saldo po transakcji","Opis transakcji","","",""
+"2026-03-02","2026-03-02","P³atnoœæ kart¹","-54.20","PLN","+3145.80","Tytu³: 000498849 74230785055155420000000","Lokalizacja: Adres: BIEDRONKA 1234 Miasto: KRAKOW Kraj: POLSKA","Data wykonania operacji: 2026-03-01","Oryginalna kwota operacji: 54.20"
+"2026-03-04","2026-03-04","Przelew z rachunku","-2500.00","PLN","+645.80","Rachunek odbiorcy: 11 1111 1111 1111 1111 1111 1111","Nazwa odbiorcy: ANNA NOWAK WYNAJEM","Tytu³: CZYNSZ MARZEC",""
+"2026-03-05","2026-03-05","Przelew na rachunek","+8450.00","PLN","+9095.80","Rachunek nadawcy: 22 2222 2222 2222 2222 2222 2222","Nazwa nadawcy: ACME SP Z O O","Tytu³: WYNAGRODZENIE 02/2026",""
+"2026-03-08","2026-03-08","P³atnoœæ web - kod mobilny","-89.99","PLN","+9005.81","Tytu³: 00000075233","Numer telefonu: +48 600 000 000","Lokalizacja: Adres: www.netflix.com",""
