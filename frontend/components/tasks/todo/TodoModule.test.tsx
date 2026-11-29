@@ -182,6 +182,18 @@ describe("TodoModule", () => {
     expect(screen.getByRole("checkbox", { name: "Reopen Finish the report" })).toBeInTheDocument();
   });
 
+  it("sends quick changes to one task in click order, so the last click wins", async () => {
+    let finish!: () => void;
+    todoApi.completeTask.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    render(<TodoModule />);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Complete Finish the report" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Reopen Finish the report" }));
+    expect(todoApi.reopenTask).not.toHaveBeenCalled(); // waits for the check-off to be saved
+    finish();
+    await vi.waitFor(() => expect(todoApi.reopenTask).toHaveBeenCalledWith("report"));
+    expect(screen.getByRole("checkbox", { name: "Complete Finish the report" })).toBeInTheDocument();
+  });
+
   it("puts a failed check-off back", async () => {
     todoApi.completeTask.mockRejectedValue(new Error("Database unavailable"));
     todoApi.days.mockResolvedValueOnce(feed).mockRejectedValue(new Error("offline"));

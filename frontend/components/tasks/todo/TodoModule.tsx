@@ -19,6 +19,8 @@ import { TaskForm } from "./TaskForm";
 import { TaskRow } from "./TaskRow";
 
 type Edit = (feed: DaysFeed) => DaysFeed;
+const noop = () => {};
+
 type Panel = { mode: "edit"; task: Task } | { mode: "new"; date: string | null } | null;
 
 export function TodoModule() {
@@ -39,6 +41,8 @@ export function TodoModule() {
   // Only the most recently started load may update the screen: an older, slower one (e.g. the
   // first of StrictMode's two initial loads, which also syncs routines) would bring back old state.
   const latestLoad = useRef(0);
+  // The last pending change of each task (see act).
+  const queues = useRef(new Map<string, Promise<void>>());
 
   const reload = useCallback((sync = true) => {
     const load = ++latestLoad.current;
@@ -65,13 +69,20 @@ export function TodoModule() {
    * Runs a change, showing `local` right away (put back with `undo` if it fails), then reloads the
    * feed once the last of several quick changes is saved (the server decides what is shown where).
    */
-  async function act(action: () => Promise<unknown>, local?: { apply: Edit; undo: Edit }) {
+  async function act(action: () => Promise<unknown>, local?: { apply: Edit; undo: Edit }, taskId?: string) {
     setActionError(null);
     if (local) setFeed((f) => f && local.apply(f));
     pending.current += 1;
     let failed = false;
+    // Changes to one task reach the server in click order, so the last click wins.
+    const run = (taskId ? (queues.current.get(taskId) ?? Promise.resolve()) : Promise.resolve()).then(action, action);
+    if (taskId) {
+      const settled = run.then(noop, noop);
+      queues.current.set(taskId, settled);
+      settled.then(() => queues.current.get(taskId) === settled && queues.current.delete(taskId));
+    }
     try {
-      await action();
+      await run;
     } catch (e) {
       failed = true;
       if (local) setFeed((f) => f && local.undo(f));
@@ -107,17 +118,17 @@ export function TodoModule() {
           ? withStatus(f, task.id, "open", null)
           : withStatus(f, task.id, "done", completionTime(task, f.today)),
       undo: (f) => withStatus(f, task.id, task.status, task.completed_at),
-    });
+    }, task.id);
   const skip = (task: Task) =>
     act(() => todoApi.skipTask(task.id), {
       apply: (f) => withStatus(f, task.id, "missed", null),
       undo: (f) => withStatus(f, task.id, task.status, task.completed_at),
-    });
+    }, task.id);
   const move = (task: Task, plannedDate: string | null) =>
     act(() => todoApi.updateTask(task.id, { planned_date: plannedDate }), {
       apply: (f) => withMove(f, task.id, plannedDate),
       undo: (f) => withMove(f, task.id, task.planned_date),
-    });
+    }, task.id);
   const add = (title: string, plannedDate: string | null) =>
     act(() => todoApi.createTask({ title, planned_date: plannedDate }));
   const open = (task: Task) => setPanel({ mode: "edit", task });
