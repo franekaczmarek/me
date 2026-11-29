@@ -103,3 +103,23 @@ def test_stats(api: TestClient, fake_db: FakeSupabase) -> None:
 def test_stats_period_is_limited(api: TestClient, fake_db: FakeSupabase) -> None:
     assert api.get("/todo/stats", params={"days": 0}).status_code == 422
     assert api.get("/todo/stats", params={"days": 400}).status_code == 422
+
+
+def test_stats_count_shared_tasks_only_for_their_assignee(api: TestClient, fake_db: FakeSupabase) -> None:
+    from tests.conftest import make_token
+
+    me = "11111111-1111-1111-1111-111111111111"
+    api.headers["Authorization"] = f"Bearer {make_token(user_id=me)}"
+    base = {
+        "notes": "", "deadline": None, "duration_min": None, "priority": "normal", "fixed_day": False,
+        "status": "done", "completed_at": "2026-03-04T12:00:00Z", "planned_date": "2026-03-04",
+        "first_planned_date": "2026-03-04", "postponed_count": 0, "routine_id": None, "occurrence_date": None,
+        "position": 0, "created_at": "2026-03-01T00:00:00Z",
+    }
+    home = "33333333-3333-3333-3333-333333333333"
+    fake_db.reply(200, [
+        {**base, "id": "00000000-0000-0000-0000-000000000001", "title": "mine"},
+        {**base, "id": "00000000-0000-0000-0000-000000000002", "title": "for me", "household_id": home, "assignee_id": me},
+        {**base, "id": "00000000-0000-0000-0000-000000000003", "title": "anyone", "household_id": home},
+    ])
+    assert api.get("/todo/stats", params={"today": "2026-03-04", "days": 7}).json()["done"] == 2

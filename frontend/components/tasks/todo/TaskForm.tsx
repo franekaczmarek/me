@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { Button, Field, Message } from "@/components/ui";
 import { withAlpha } from "@/lib/colors";
+import type { Household } from "@/lib/households";
 import type { Priority, Task, TaskInput } from "@/lib/tasks/todo/types";
+import { ShareFields } from "./ShareFields";
 import { PRIORITY_COLOR } from "./TaskRow";
 
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180];
@@ -18,9 +20,11 @@ type Props = {
   onCancel: () => void;
   /** Existing tasks only. Routine occurrences are skipped rather than deleted. */
   onDelete?: () => Promise<void>;
+  /** The user's household: offers sharing the task with it. */
+  household?: Household | null;
 };
 
-export function TaskForm({ task, defaultDate = null, submitLabel, onSave, onCancel, onDelete }: Props) {
+export function TaskForm({ task, defaultDate = null, submitLabel, onSave, onCancel, onDelete, household }: Props) {
   const [title, setTitle] = useState(task?.title ?? "");
   const [notes, setNotes] = useState(task?.notes ?? "");
   const [inInbox, setInInbox] = useState(task ? task.planned_date === null : defaultDate === null);
@@ -32,6 +36,10 @@ export function TaskForm({ task, defaultDate = null, submitLabel, onSave, onCanc
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [shared, setShared] = useState(!!task?.household_id);
+  const [assignee, setAssignee] = useState(task?.assignee_id ?? "");
+  // Routine occurrences stay private.
+  const canShare = !!household && !task?.routine_id;
 
   async function run(action: () => Promise<void>) {
     setError(null);
@@ -61,6 +69,10 @@ export function TaskForm({ task, defaultDate = null, submitLabel, onSave, onCanc
         duration_min: minutes,
         priority,
         fixed_day: !inInbox && fixedDay,
+        // Only sent when the household is known, so a form opened before it loads changes nothing.
+        ...(canShare
+          ? { household_id: shared ? household.id : null, assignee_id: shared && assignee ? assignee : null }
+          : {}),
       }),
     );
   }
@@ -127,6 +139,16 @@ export function TaskForm({ task, defaultDate = null, submitLabel, onSave, onCanc
           ))}
         </div>
       </fieldset>
+
+      {canShare && (
+        <ShareFields
+          household={household}
+          shared={shared}
+          onShared={setShared}
+          assignee={assignee}
+          onAssignee={setAssignee}
+        />
+      )}
 
       <label className="flex flex-col gap-1 text-sm">
         <span className="font-medium text-zinc-700 dark:text-zinc-300">Notes</span>

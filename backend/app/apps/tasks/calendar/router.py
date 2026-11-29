@@ -172,6 +172,8 @@ def sync_timeline(db: Supabase, row: dict[str, Any]) -> dict[str, Any]:
     Deleting the calendar event keeps the entry: it is part of the user's life story by then.
     """
     event = Event(**row)
+    if event.user_id is not None and str(event.user_id) != db.user_id:
+        return row  # a household member's event: its timeline entry is theirs to keep
     linked = event.timeline_event_id
     if event.add_to_timeline:
         entry = TimelineEntry(title=event.title, start=event.start_date, end=event.end_date, description=event.notes)

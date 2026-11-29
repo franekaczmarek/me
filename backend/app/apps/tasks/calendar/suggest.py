@@ -247,7 +247,12 @@ def suggest_tasks(body: SuggestRequest, db: SupabaseDep, claude: ClaudeDep) -> S
     today = body.today or date.today()
     end = today + timedelta(days=HORIZON_DAYS)
     # Events still running today count, but only ones that start from today on can be prepared for.
-    found = [o for o in load_occurrences(db, today, end) if o.start_date >= today]
+    # Only the user's own events: tasks link back to an event of the same owner.
+    found = [
+        o
+        for o in load_occurrences(db, today, end)
+        if o.start_date >= today and (o.user_id is None or str(o.user_id) == db.user_id)
+    ]
     if not found:
         return SuggestResult(suggestions=[], events=0, warnings=[])
     handled = load_handled(db, today, end)

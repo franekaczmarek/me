@@ -13,5 +13,7 @@ export default defineConfig({
     setupFiles: ["./vitest.setup.ts"],
     include: ["**/*.test.{ts,tsx}"],
     exclude: ["node_modules", ".next", "e2e"],
+    // Lets modules that create the Supabase client load; tests mock what they call.
+    env: { NEXT_PUBLIC_SUPABASE_URL: "https://supabase.test", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "test-key" },
   },
 });

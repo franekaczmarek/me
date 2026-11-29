@@ -115,6 +115,7 @@ export function DayCard({ day, today, onToggle, onOpen, onMove, onSkip, onAdd, r
               >
                 <span className="size-1.5 rounded-full" style={{ background: event.color }} />
                 {event.start_time && <span className="text-stone-500 tabular-nums dark:text-zinc-400">{event.start_time.slice(0, 5)}</span>}
+                {event.household_id && <span aria-hidden title="Shared with the household">👥</span>}
                 {event.title}
               </Link>
             </li>

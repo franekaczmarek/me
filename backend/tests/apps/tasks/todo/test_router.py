@@ -184,6 +184,8 @@ def test_create_task_in_the_inbox(api: TestClient, fake_db: FakeSupabase) -> Non
         "duration_min": 15,
         "priority": "normal",
         "fixed_day": False,
+        "household_id": None,
+        "assignee_id": None,
     }
 
 
@@ -306,3 +308,36 @@ def test_tasks_in_a_range(api: TestClient, fake_db: FakeSupabase) -> None:
 @pytest.mark.parametrize("params", [{"start": "2026-10-31", "end": "2026-10-01"}, {"start": "2026-01-01", "end": "2027-06-01"}])
 def test_tasks_in_a_range_rejects_bad_ranges(api: TestClient, fake_db: FakeSupabase, params: dict) -> None:
     assert api.get("/todo/tasks", params=params).status_code == 422
+
+
+HOME = "33333333-3333-3333-3333-333333333333"
+PARTNER = "22222222-2222-2222-2222-222222222222"
+
+
+def test_create_a_shared_task_for_someone(api: TestClient, fake_db: FakeSupabase) -> None:
+    fake_db.reply(201, [{**TASK_ROW, "household_id": HOME, "assignee_id": PARTNER, "user_id": USER_ID}])
+    body = {"title": "Buy milk", "household_id": HOME, "assignee_id": PARTNER}
+    response = api.post("/todo/tasks", json=body)
+    assert response.status_code == 201
+    assert (fake_db.last_json["household_id"], fake_db.last_json["assignee_id"]) == (HOME, PARTNER)
+    assert response.json()["assignee_id"] == PARTNER
+
+
+def test_only_shared_tasks_can_be_assigned(api: TestClient, fake_db: FakeSupabase) -> None:
+    assert api.post("/todo/tasks", json={"title": "x", "assignee_id": PARTNER}).status_code == 422
+    assert api.patch(f"/todo/tasks/{TASK_ID}", json={"household_id": None, "assignee_id": PARTNER}).status_code == 422
+    assert fake_db.requests == []
+
+
+def test_make_a_task_private_or_unassign_it(api: TestClient, fake_db: FakeSupabase) -> None:
+    fake_db.reply(200, [TASK_ROW])
+    assert api.patch(f"/todo/tasks/{TASK_ID}", json={"household_id": None}).status_code == 200
+    assert fake_db.last_json == {"household_id": None}
+    fake_db.reply(200, [TASK_ROW])
+    assert api.patch(f"/todo/tasks/{TASK_ID}", json={"assignee_id": None}).status_code == 200
+    assert fake_db.last_json == {"assignee_id": None}
+
+
+def test_a_change_the_household_forbids_is_403(api: TestClient, fake_db: FakeSupabase) -> None:
+    fake_db.reply(403, {"code": "42501", "message": "new row violates row-level security policy"})
+    assert api.patch(f"/todo/tasks/{TASK_ID}", json={"household_id": HOME}).status_code == 403

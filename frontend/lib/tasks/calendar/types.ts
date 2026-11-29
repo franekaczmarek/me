@@ -16,9 +16,16 @@ export type EventInput = {
   recurrence: Recurrence;
   recurrence_until: string | null;
   add_to_timeline: boolean;
+  /** Shared with this household; null = private. */
+  household_id?: string | null;
 };
 
-export type CalendarEvent = EventInput & { id: string; timeline_event_id: string | null };
+export type CalendarEvent = EventInput & {
+  id: string;
+  timeline_event_id: string | null;
+  /** Who created it (only they keep its life-timeline entry). */
+  user_id?: string | null;
+};
 
 /** One occurrence of an event: start_date/end_date are this occurrence's dates; `id` is the event's. */
 export type Occurrence = CalendarEvent & { all_day: boolean; occurrence_date: string };

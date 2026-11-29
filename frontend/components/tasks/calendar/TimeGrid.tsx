@@ -362,6 +362,7 @@ function TimedEvent({ placed, onOpen, onPress }: TimedEventProps) {
       }
     >
       <span className={`truncate font-semibold ${short ? "inline" : "block"}`}>
+        {o.household_id && <span aria-hidden title="Shared with the household">👥 </span>}
         {o.title}
         {short && <span data-time className="ml-1 font-normal opacity-75">{formatTime(o.start_time!)}</span>}
       </span>

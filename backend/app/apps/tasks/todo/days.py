@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from app.apps.tasks.calendar.capacity import DayOff, WorkSchedule, capacity_minutes, event_minutes, is_work_day
 from app.apps.tasks.calendar.schemas import Occurrence
-from app.apps.tasks.todo.schemas import Day, EventChip, Task
+from app.apps.tasks.todo.schemas import Day, EventChip, Task, counts_for
 
 #: Always shown after today.
 WEEK_AHEAD = 6
@@ -44,12 +44,14 @@ def build_days(
     schedule: WorkSchedule,
     days_off: list[DayOff],
     events: list[Occurrence] | None = None,
+    me: str | None = None,
 ) -> tuple[list[Day], list[Task]]:
     """Overdue days (oldest first), today, the next 6 days, then later days up to 2 weeks that have tasks.
 
     Missed routine occurrences are not shown. A past day is shown while it has an undone task, together with
     the tasks already done on it (ticked off late, they still count on that day). Calendar events show on
     their days (already sorted: all-day first, then by time) and take away task time.
+    With `me`, planned time counts only the tasks that are `me`'s to do (see `counts_for`).
     """
     events = events or []
     by_day: dict[date, list[Task]] = {}
@@ -76,7 +78,7 @@ def build_days(
             is_overdue=day < today,
             is_work_day=is_work_day(day, schedule, days_off),
             capacity_min=capacity_minutes(day, schedule, days_off),
-            planned_min=sum(t.duration_min or 0 for t in by_day.get(day, [])),
+            planned_min=sum(t.duration_min or 0 for t in by_day.get(day, []) if me is None or counts_for(t, me)),
             event_min=event_minutes(day, [o.span() for o in _on(events, day)], schedule, days_off),
             events=[EventChip(**o.model_dump(include=set(EventChip.model_fields))) for o in _on(events, day)],
             tasks=sorted(by_day.get(day, []), key=_day_order),

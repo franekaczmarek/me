@@ -30,6 +30,8 @@ const todoApi = vi.hoisted(() => ({
   deleteTask: vi.fn(),
 }));
 vi.mock("@/lib/tasks/todo/api", () => ({ localToday: () => "2026-10-11", todoApi }));
+const household = vi.hoisted(() => ({ current: null as unknown }));
+vi.mock("@/lib/useHousehold", () => ({ useHousehold: () => household.current, resetHouseholdCache: () => {} }));
 
 const birthday: CalendarEvent = {
   id: "e1",

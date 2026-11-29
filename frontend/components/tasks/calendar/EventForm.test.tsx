@@ -1,7 +1,21 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { Household } from "@/lib/households";
 import { EventForm } from "./EventForm";
+
+vi.mock("@/components/AuthProvider", () => ({ useAuth: () => ({ session: { user: { id: "me" } }, loading: false }) }));
+
+const home: Household = {
+  id: "h1",
+  name: "Home",
+  my_role: "owner",
+  invites: [],
+  members: [
+    { user_id: "me", role: "owner", color: "#ff7a6b", joined_at: "", name: "Franek", email: null, is_me: true },
+    { user_id: "julia", role: "member", color: "#56a8f5", joined_at: "", name: "Julia", email: null, is_me: false },
+  ],
+};
 
 function setup(onSave = vi.fn().mockResolvedValue(undefined)) {
   render(<EventForm defaults={{ date: "2026-10-14" }} submitLabel="Add event" onSave={onSave} onCancel={vi.fn()} />);
@@ -112,5 +126,25 @@ describe("EventForm", () => {
       />,
     );
     expect(screen.getByRole("link", { name: "View on the timeline →" })).toHaveAttribute("href", "/life/timeline");
+  });
+
+  it("shares an event with the household", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<EventForm defaults={{ date: "2026-10-14" }} submitLabel="Add event" onSave={onSave} onCancel={vi.fn()} household={home} />);
+    await userEvent.type(screen.getByLabelText("Title"), "Dinner");
+    await userEvent.click(screen.getByLabelText("Share with Home"));
+    await submit();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ household_id: "h1" }));
+  });
+
+  it("hides the life-timeline option on a household member's event", () => {
+    const theirs = {
+      id: "e1", title: "Julia's trip", notes: "", location: "", start_date: "2026-06-20", end_date: "2026-06-22",
+      start_time: null, end_time: null, color: "#56a8f5", recurrence: "none" as const, recurrence_until: null,
+      add_to_timeline: true, timeline_event_id: "t1", user_id: "julia", household_id: "h1",
+    };
+    render(<EventForm event={theirs} submitLabel="Save" onSave={vi.fn()} onCancel={vi.fn()} household={home} />);
+    expect(screen.getByLabelText("Share with Home")).toBeChecked();
+    expect(screen.queryByText("Add to my life timeline")).not.toBeInTheDocument();
   });
 });

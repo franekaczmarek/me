@@ -1,11 +1,17 @@
 "use client";
 
+import { MemberAvatar } from "@/components/MemberAvatar";
 import { withAlpha } from "@/lib/colors";
 import { deadlineLabel, formatMinutes } from "@/lib/tasks/todo/format";
 import type { Priority, Task } from "@/lib/tasks/todo/types";
+import { useHousehold } from "@/lib/useHousehold";
 import { DragHandle, useDrag } from "./dnd";
 
-export const PRIORITY_COLOR: Record<Priority, string> = { high: "#ff7a6b", normal: "#56a8f5", low: "#4cc9a0" };
+export const PRIORITY_COLOR: Record<Priority, string> = {
+  high: "#ff7a6b",
+  normal: "#56a8f5",
+  low: "#4cc9a0",
+};
 
 type Props = {
   task: Task;
@@ -18,13 +24,28 @@ type Props = {
   onSkip?: (task: Task) => void;
 };
 
-const chip = "rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap";
+const chip =
+  "rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap";
 
-export function TaskRow({ task, today, overdue, onToggle, onOpen, onMove, onSkip }: Props) {
+export function TaskRow({
+  task,
+  today,
+  overdue,
+  onToggle,
+  onOpen,
+  onMove,
+  onSkip,
+}: Props) {
   const { dragging } = useDrag();
   const done = task.status === "done";
   const color = PRIORITY_COLOR[task.priority];
-  const deadline = task.deadline && !done ? deadlineLabel(task.deadline, today) : null;
+  const deadline =
+    task.deadline && !done ? deadlineLabel(task.deadline, today) : null;
+  const household = useHousehold();
+  const member = (id: string | null | undefined) =>
+    household?.members.find((m) => m.user_id === id);
+  const assignee = member(task.assignee_id);
+  const doneBy = done ? member(task.completed_by) : undefined;
 
   return (
     <li
@@ -46,7 +67,14 @@ export function TaskRow({ task, today, overdue, onToggle, onOpen, onMove, onSkip
       >
         {done && (
           <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden>
-            <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M3.5 8.5l3 3 6-7"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2.4}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         )}
       </button>
@@ -55,32 +83,72 @@ export function TaskRow({ task, today, overdue, onToggle, onOpen, onMove, onSkip
         type="button"
         onClick={() => onOpen(task)}
         className={`min-w-0 flex-1 truncate text-left text-sm font-medium ${
-          done ? "text-stone-400 line-through decoration-2 dark:text-zinc-500" : "text-stone-800 dark:text-zinc-100"
+          done
+            ? "text-stone-400 line-through decoration-2 dark:text-zinc-500"
+            : "text-stone-800 dark:text-zinc-100"
         }`}
       >
         {task.routine_id && (
-          <span aria-label="Recurring" title="Recurring" className="mr-1.5 text-stone-400">
+          <span
+            aria-label="Recurring"
+            title="Recurring"
+            className="mr-1.5 text-stone-400"
+          >
             ↻
           </span>
         )}
         {task.fixed_day && (
-          <span aria-label="Fixed to this day" title="Must happen this day" className="mr-1.5">
+          <span
+            aria-label="Fixed to this day"
+            title="Must happen this day"
+            className="mr-1.5"
+          >
             📌
           </span>
         )}
         {task.source_event_id && (
-          <span aria-label="From a calendar event" title="Made for a calendar event" className="mr-1.5">
+          <span
+            aria-label="From a calendar event"
+            title="Made for a calendar event"
+            className="mr-1.5"
+          >
             📅
           </span>
         )}
         {task.source_mail_id && (
-          <span aria-label="From an email" title="Made from an email (see its notes)" className="mr-1.5">
+          <span
+            aria-label="From an email"
+            title="Made from an email (see its notes)"
+            className="mr-1.5"
+          >
             📧
           </span>
         )}
         {task.title}
       </button>
 
+      {task.household_id &&
+        (assignee ? (
+          <MemberAvatar
+            member={assignee}
+            size="sm"
+            title={`For ${assignee.is_me ? "me" : assignee.name}`}
+          />
+        ) : (
+          <span
+            role="img"
+            aria-label="Shared, for anyone"
+            title="Shared with the household, for anyone"
+            className="text-sm"
+          >
+            👥
+          </span>
+        ))}
+      {doneBy && !doneBy.is_me && (
+        <span className="text-[11px] whitespace-nowrap text-stone-400">
+          by {doneBy.name}
+        </span>
+      )}
       {deadline && (
         <span
           className={chip}
@@ -94,7 +162,10 @@ export function TaskRow({ task, today, overdue, onToggle, onOpen, onMove, onSkip
         </span>
       )}
       {task.duration_min && (
-        <span className={chip} style={{ background: withAlpha(color, 0.14), color }}>
+        <span
+          className={chip}
+          style={{ background: withAlpha(color, 0.14), color }}
+        >
           {formatMinutes(task.duration_min)}
         </span>
       )}

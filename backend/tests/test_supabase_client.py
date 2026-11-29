@@ -71,6 +71,7 @@ def test_parallel_runs_in_order_when_switched_off(monkeypatch: pytest.MonkeyPatc
         (400, {"code": "HH409", "message": "You are already in a household"}, 409, "You are already in a household"),
         (400, {"code": "HH403"}, 403, "Request failed"),
         (409, {"code": "23505", "message": "dup"}, 409, "Already exists"),
+        (403, {"code": "42501", "message": "new row violates row-level security policy"}, 403, "Not allowed"),
         (400, {"code": "HHX99", "message": "odd"}, 502, "Database error"),
         (500, {"code": "HH999", "message": "odd"}, 502, "Database error"),
     ],

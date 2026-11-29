@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { type Household, type InvitePreview, householdsApi } from "@/lib/households";
+import { resetHouseholdCache } from "@/lib/useHousehold";
 
 type State =
   | { kind: "loading" }
@@ -38,6 +39,7 @@ export function JoinHousehold({ code }: { code: string }) {
     setPending(true);
     try {
       await householdsApi.join(code);
+      resetHouseholdCache();
       router.push("/settings#household");
     } catch (e) {
       setError((e as Error).message);

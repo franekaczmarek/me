@@ -127,7 +127,7 @@ def read_days(
     days_off, *written = parallel(*calls)
     if missing:
         tasks += [Task(**r) for r in written[0]]
-    days, inbox = build_days(tasks, day, schedule.to_capacity(), days_off, events)
+    days, inbox = build_days(tasks, day, schedule.to_capacity(), days_off, events, me=db.user_id)
     return DaysFeed(today=day, days=days, inbox=inbox)
 
 

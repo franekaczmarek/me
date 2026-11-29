@@ -10,7 +10,7 @@ from app.apps.tasks.calendar.events import EventSpan, Recurrence
 
 EVENT_COLUMNS = (
     "id,title,notes,location,start_date,end_date,start_time,end_time,color,recurrence,recurrence_until,"
-    "add_to_timeline,timeline_event_id"
+    "add_to_timeline,timeline_event_id,user_id,household_id"
 )
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -31,6 +31,8 @@ class EventIn(BaseModel):
     recurrence: Recurrence = "none"
     recurrence_until: date | None = None
     add_to_timeline: bool = False
+    #: Shared with this household (the user's own); null = private.
+    household_id: UUID | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -60,6 +62,8 @@ class EventIn(BaseModel):
 class Event(EventIn):
     id: UUID
     timeline_event_id: UUID | None = None
+    #: Who created it (only they keep its life-timeline entry and get task suggestions for it).
+    user_id: UUID | None = None
 
     def span(self) -> EventSpan:
         return EventSpan(

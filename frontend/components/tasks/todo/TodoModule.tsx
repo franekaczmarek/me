@@ -13,6 +13,7 @@ import { QuickAdd } from "./QuickAdd";
 import { RoutinesCard } from "./RoutinesCard";
 import { SmartAdd } from "./SmartAdd";
 import { StatsCard } from "./StatsCard";
+import { useHousehold } from "@/lib/useHousehold";
 import { TaskForm } from "./TaskForm";
 import { TaskRow } from "./TaskRow";
 
@@ -33,6 +34,7 @@ export function TodoModule() {
   const centred = useRef(false);
   // Changes still waiting for the server; a feed loaded meanwhile would undo the newer ones on screen.
   const pending = useRef(0);
+  const household = useHousehold();
   // Only the most recently started load may update the screen: an older, slower one (e.g. the
   // first of StrictMode's two initial loads, which also syncs routines) would bring back old state.
   const latestLoad = useRef(0);
@@ -189,6 +191,7 @@ export function TodoModule() {
                 submitLabel={panel.mode === "new" ? "Add task" : "Save changes"}
                 onSave={save}
                 onCancel={() => setPanel(null)}
+                household={household}
                 onDelete={
                   panel.mode === "edit"
                     ? async () => {

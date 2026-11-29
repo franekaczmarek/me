@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PALETTE, darken, lighten, withAlpha } from "@/lib/colors";
-import { type Household, type Member, householdsApi, inviteLink } from "@/lib/households";
+import { MemberAvatar } from "@/components/MemberAvatar";
+import { PALETTE } from "@/lib/colors";
+import { type Household, householdsApi, inviteLink } from "@/lib/households";
+import { resetHouseholdCache } from "@/lib/useHousehold";
 
 const card =
   "flex flex-col gap-4 rounded-3xl border border-stone-100 bg-white p-6 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900";
@@ -15,24 +17,6 @@ const input =
   "rounded-full border border-stone-200 bg-white px-4 py-2 text-sm outline-none focus:border-[#ff7a6b] dark:border-zinc-700 dark:bg-zinc-950";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-
-function Avatar({ member }: { member: Pick<Member, "name" | "color"> }) {
-  return (
-    <span
-      aria-hidden
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-(--label) dark:text-(--label-dark)"
-      style={
-        {
-          backgroundColor: withAlpha(member.color, 0.18),
-          "--label": darken(member.color, 0.45),
-          "--label-dark": lighten(member.color, 0.45),
-        } as React.CSSProperties
-      }
-    >
-      {member.name.charAt(0).toUpperCase() || "?"}
-    </span>
-  );
-}
 
 // Settings → Household: create one, invite people with a link, pick your colour, leave.
 export function HouseholdCard() {
@@ -63,6 +47,7 @@ export function HouseholdCard() {
     setPending(true);
     try {
       const result = await action();
+      resetHouseholdCache();
       const next = result && typeof result === "object" && "members" in result ? (result as Household) : await householdsApi.mine();
       setHousehold(next);
       return true;
@@ -193,7 +178,7 @@ function HouseholdDetails({ household, pending, act }: { household: Household; p
       <ul aria-label="Members" className="flex flex-col gap-3">
         {household.members.map((m) => (
           <li key={m.user_id} className="flex items-center gap-3">
-            <Avatar member={m} />
+            <MemberAvatar member={m} />
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 text-sm font-medium text-stone-800 dark:text-zinc-100">
                 <span className="truncate">{m.name}</span>

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { Household } from "@/lib/households";
 import type { Task } from "@/lib/tasks/todo/types";
 import { TaskForm } from "./TaskForm";
 
@@ -31,6 +32,17 @@ function renderForm(props: Partial<React.ComponentProps<typeof TaskForm>> = {}) 
 }
 
 const save = () => userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+const home: Household = {
+  id: "h1",
+  name: "Home",
+  my_role: "owner",
+  invites: [],
+  members: [
+    { user_id: "me", role: "owner", color: "#ff7a6b", joined_at: "", name: "Franek", email: null, is_me: true },
+    { user_id: "julia", role: "member", color: "#56a8f5", joined_at: "", name: "Julia", email: null, is_me: false },
+  ],
+};
 
 describe("TaskForm", () => {
   it("creates an inbox task by default", async () => {
@@ -116,5 +128,36 @@ describe("TaskForm", () => {
     const { onCancel } = renderForm();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalled();
+  });
+
+  it("offers sharing only with a household, and sends who it's for", async () => {
+    const { unmount } = render(<TaskForm submitLabel="Save" onSave={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.queryByLabelText("Share with Home")).not.toBeInTheDocument();
+    unmount();
+
+    const { onSave } = renderForm({ household: home });
+    await userEvent.type(screen.getByLabelText("Title"), "Buy milk");
+    await userEvent.click(screen.getByLabelText("Share with Home"));
+    await userEvent.selectOptions(screen.getByLabelText("For"), "Julia");
+    await save();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ household_id: "h1", assignee_id: "julia" }));
+  });
+
+  it("makes a shared task private again, and leaves sharing alone without a household", async () => {
+    const shared = { ...task, household_id: "h1", assignee_id: "julia" };
+    const { onSave } = renderForm({ task: shared, household: home });
+    expect(screen.getByLabelText("Share with Home")).toBeChecked();
+    expect(screen.getByLabelText("For")).toHaveValue("julia");
+    await userEvent.click(screen.getByLabelText("Share with Home"));
+    await save();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ household_id: null, assignee_id: null }));
+  });
+
+  it("sends no sharing fields while the household is unknown, and never shares routine occurrences", async () => {
+    const { onSave } = renderForm({ task: { ...task, household_id: "h1" } });
+    await save();
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty("household_id");
+    renderForm({ task: { ...task, id: "t2", routine_id: "r1" }, household: home });
+    expect(screen.queryByLabelText("Share with Home")).not.toBeInTheDocument();
   });
 });

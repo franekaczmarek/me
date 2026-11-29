@@ -137,6 +137,8 @@ def _to_http_error(response: httpx.Response) -> HTTPException:
     # Errors our own database functions raise on purpose: SQLSTATE "HH" + the HTTP status to return.
     if isinstance(code, str) and re.fullmatch(r"HH[45]\d\d", code):
         return HTTPException(int(code[2:]), body.get("message") or "Request failed")
+    if code == "42501":  # insufficient_privilege: RLS refused the change (e.g. not your household)
+        return HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed")
     if code == "23505":
         return HTTPException(status.HTTP_409_CONFLICT, "Already exists")
     if code == "23503":

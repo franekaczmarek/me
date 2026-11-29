@@ -18,7 +18,7 @@ from app.apps.tasks.calendar.router import load_days_off, load_occurrences, load
 from app.apps.tasks.calendar.schemas import Occurrence
 from app.core.claude import ClaudeDep, ask_structured
 from app.core.supabase import Supabase, SupabaseDep
-from app.apps.tasks.todo.schemas import TASK_COLUMNS, Task
+from app.apps.tasks.todo.schemas import TASK_COLUMNS, Task, counts_for
 
 router = APIRouter(prefix="/todo", tags=["todo"])
 
@@ -288,7 +288,8 @@ def _load_tasks(db: Supabase, last: date) -> list[Task]:
             "or": f"(planned_date.is.null,planned_date.lte.{last})",
         },
     )
-    return [Task(**r) for r in rows]
+    # The plan covers what is the user's to do, not shared tasks for anyone or for someone else.
+    return [t for t in (Task(**r) for r in rows) if counts_for(t, db.user_id)]
 
 
 @router.post("/plan", response_model=Proposal)

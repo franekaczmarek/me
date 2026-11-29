@@ -18,6 +18,8 @@ const todoApi = vi.hoisted(() => ({
   parse: vi.fn(),
 }));
 vi.mock("@/lib/tasks/todo/api", () => ({ todoApi, localToday: () => "2026-03-04" }));
+const household = vi.hoisted(() => ({ current: null as unknown }));
+vi.mock("@/lib/useHousehold", () => ({ useHousehold: () => household.current, resetHouseholdCache: () => {} }));
 const calendarApi = vi.hoisted(() => ({ suggest: vi.fn(), applySuggestions: vi.fn() }));
 vi.mock("@/lib/tasks/calendar/api", () => ({ calendarApi }));
 
@@ -295,5 +297,32 @@ describe("TodoModule", () => {
     expect(await screen.findByText("Could not load your tasks: down")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Finish the report")).toBeInTheDocument();
+  });
+
+  it("marks shared tasks with who they are for, and who ticked them off", async () => {
+    household.current = {
+      id: "h1", name: "Home", my_role: "owner", invites: [],
+      members: [
+        { user_id: "me", role: "owner", color: "#ff7a6b", joined_at: "", name: "Franek", email: null, is_me: true },
+        { user_id: "julia", role: "member", color: "#56a8f5", joined_at: "", name: "Julia", email: null, is_me: false },
+      ],
+    };
+    todoApi.days.mockResolvedValue({
+      ...feed,
+      days: [
+        day(TODAY, {
+          tasks: [
+            task({ id: "a", title: "Water plants", household_id: "h1", assignee_id: "julia" }),
+            task({ id: "b", title: "Buy milk", household_id: "h1" }),
+            task({ id: "c", title: "Trash", household_id: "h1", status: "done", completed_at: "x", completed_by: "julia" }),
+          ],
+        }),
+      ],
+    });
+    render(<TodoModule />);
+    expect(await screen.findByRole("img", { name: "For Julia" })).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: "Shared, for anyone" })).toHaveLength(2);
+    expect(screen.getByText("by Julia")).toBeInTheDocument();
+    household.current = null;
   });
 });

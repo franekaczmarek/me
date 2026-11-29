@@ -27,6 +27,14 @@ export type Task = {
   source_occurrence_date?: string | null;
   /** Created from this email (Mail tab digest). */
   source_mail_id?: string | null;
+  /** Who created it. */
+  user_id?: string | null;
+  /** Shared with this household; null = private. */
+  household_id?: string | null;
+  /** The household member it's for; null = anyone. */
+  assignee_id?: string | null;
+  /** Who ticked it off. */
+  completed_by?: string | null;
 };
 
 /** A calendar event shown on a day of the to-do list. */
@@ -34,6 +42,7 @@ export type EventChip = {
   id: string;
   title: string;
   color: string;
+  household_id?: string | null;
   start_time: string | null;
   end_time: string | null;
   all_day: boolean;
@@ -58,7 +67,8 @@ export type DaysFeed = { today: string; days: Day[]; inbox: Task[] };
 export type TaskInput = Pick<
   Task,
   "title" | "notes" | "planned_date" | "deadline" | "duration_min" | "priority" | "fixed_day"
->;
+> &
+  Partial<Pick<Task, "household_id" | "assignee_id">>;
 
 export type DayStats = { date: string; on_time: number; late: number; missed: number };
 

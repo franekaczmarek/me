@@ -169,7 +169,10 @@ export function EventBar({ segment, onOpen, rowOffset = 2 }: { segment: Segment;
       >
         <span className="size-2 shrink-0 rounded-full" style={{ background: o.color }} />
         <span className="shrink-0 text-stone-400 tabular-nums">{formatTime(o.start_time!)}</span>
-        <span className="truncate font-medium">{o.title}</span>
+        <span className="truncate font-medium">
+          {o.household_id && <span aria-hidden title="Shared with the household">👥 </span>}
+          {o.title}
+        </span>
       </button>
     );
   }
@@ -191,6 +194,11 @@ export function EventBar({ segment, onOpen, rowOffset = 2 }: { segment: Segment;
       } ${continuesAfter ? "mr-0 rounded-r-none" : "mr-1 rounded-r-full"}`}
     >
       {o.start_time && <span className="mr-1 font-normal opacity-70">{formatTime(o.start_time)}</span>}
+      {o.household_id && (
+          <span aria-hidden title="Shared with the household" className="mr-0.5">
+            👥
+          </span>
+        )}
       {o.title}
     </button>
   );

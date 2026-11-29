@@ -217,3 +217,16 @@ def test_apply_rejects_past_days(api: TestClient, fake_db: FakeSupabase) -> None
     }
     assert api.post("/calendar/suggest/apply", json=body).status_code == 422
     assert fake_db.requests == []
+
+
+def test_suggest_skips_events_a_household_member_created(api: TestClient, fake_db: FakeSupabase, claude: FakeClaude) -> None:
+    partners = {
+        "id": "88888888-8888-8888-8888-888888888888", "title": "Partner's dentist", "notes": "", "location": "",
+        "start_date": "2026-10-20", "end_date": "2026-10-20", "start_time": None, "end_time": None,
+        "color": "#56a8f5", "recurrence": "none", "recurrence_until": None, "add_to_timeline": False,
+        "timeline_event_id": None, "user_id": "22222222-2222-2222-2222-222222222222",
+        "household_id": "33333333-3333-3333-3333-333333333333",
+    }
+    fake_db.reply(200, [partners])
+    assert api.post("/calendar/suggest", json={"today": "2026-10-11"}).json()["events"] == 0
+    assert claude.calls == []

@@ -21,6 +21,7 @@ import { SmartEventAdd } from "./SmartEventAdd";
 import { SuggestDialog } from "./SuggestDialog";
 import { type TimeChange, TimeGrid } from "./TimeGrid";
 import { WorkSettings } from "./WorkSettings";
+import { useHousehold } from "@/lib/useHousehold";
 
 type View = "month" | "week" | "day";
 const VIEWS: { value: View; label: string }[] = [
@@ -86,6 +87,7 @@ export function CalendarModule() {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
+  const household = useHousehold();
   const [attempt, setAttempt] = useState(0);
   const [suggesting, setSuggesting] = useState(false);
   const sideRef = useRef<HTMLDivElement>(null);
@@ -342,6 +344,7 @@ export function CalendarModule() {
                 submitLabel={panel.mode === "new" ? "Add event" : "Save changes"}
                 onSave={save}
                 onCancel={() => setPanel(null)}
+                household={household}
                 onDelete={
                   panel.mode === "edit"
                     ? async () => {
@@ -362,6 +365,7 @@ export function CalendarModule() {
                 submitLabel="Save changes"
                 onSave={saveTask}
                 onCancel={() => setPanel(null)}
+                household={household}
                 onDelete={async () => {
                   await todoApi.deleteTask(panel.task.id);
                   await reload();

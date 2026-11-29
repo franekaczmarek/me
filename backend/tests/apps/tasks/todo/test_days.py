@@ -142,3 +142,29 @@ def test_events_show_on_their_days_and_take_task_time() -> None:
     assert [c.title for c in days[1].events] == ["Trip"] and [c.title for c in days[2].events] == ["Trip"]
     assert days[1].event_min == 0
     assert days[3].events == []
+
+
+ME = "11111111-1111-1111-1111-111111111111"
+PARTNER = "22222222-2222-2222-2222-222222222222"
+HOME = "33333333-3333-3333-3333-333333333333"
+
+
+def test_counts_for_private_and_assigned_shared_tasks_only() -> None:
+    from app.apps.tasks.todo.schemas import counts_for
+
+    assert counts_for(task("Mine", TODAY), ME)
+    assert counts_for(task("For me", TODAY, household_id=HOME, assignee_id=ME), ME)
+    assert not counts_for(task("For anyone", TODAY, household_id=HOME), ME)
+    assert not counts_for(task("For partner", TODAY, household_id=HOME, assignee_id=PARTNER), ME)
+
+
+def test_shared_tasks_show_but_only_mine_fill_the_day() -> None:
+    tasks = [
+        task("Mine", TODAY, duration_min=30),
+        task("For me", TODAY, duration_min=20, household_id=HOME, assignee_id=ME),
+        task("For anyone", TODAY, duration_min=60, household_id=HOME),
+        task("For partner", TODAY, duration_min=90, household_id=HOME, assignee_id=PARTNER),
+    ]
+    days, _ = build_days(tasks, TODAY, DEFAULT_SCHEDULE, [], me=ME)
+    assert days[0].planned_min == 50
+    assert {t.title for t in days[0].tasks} == {"Mine", "For me", "For anyone", "For partner"}

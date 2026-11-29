@@ -28,6 +28,8 @@ ROW = {
     "recurrence_until": None,
     "add_to_timeline": False,
     "timeline_event_id": None,
+    "user_id": None,
+    "household_id": None,
 }
 VISIT = {
     **ROW,
@@ -189,3 +191,19 @@ def test_unticking_removes_the_entry(api: TestClient, fake_db: FakeSupabase) -> 
     _, delete, unlink = fake_db.requests
     assert delete.method == "DELETE" and delete.url.params["id"] == f"eq.{TIMELINE_ID}"
     assert json.loads(unlink.content) == {"timeline_event_id": None}
+
+
+def test_a_members_event_keeps_its_timeline_entry_untouched(api: TestClient, fake_db: FakeSupabase) -> None:
+    """Editing a household member's event never creates, changes or removes timeline entries."""
+    theirs = {
+        **WEDDING,
+        "add_to_timeline": True,
+        "timeline_event_id": TIMELINE_ID,
+        "user_id": "22222222-2222-2222-2222-222222222222",
+        "household_id": "33333333-3333-3333-3333-333333333333",
+    }
+    fake_db.reply(200, [theirs])
+    body = {"title": "Wedding!", "start_date": "2026-06-20", "end_date": "2026-06-21", "add_to_timeline": True,
+            "household_id": "33333333-3333-3333-3333-333333333333"}
+    assert api.put(f"/calendar/events/{EVENT_ID}", json=body).status_code == 200
+    assert [r.url.path for r in fake_db.requests] == ["/rest/v1/calendar_events"]

@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.core.supabase import Supabase, SupabaseDep, one_or_404
 from app.apps.tasks.todo.recurrence import Kind
-from app.apps.tasks.todo.schemas import TASK_COLUMNS, Duration, Notes, Priority, Task, Title
+from app.apps.tasks.todo.schemas import TASK_COLUMNS, Duration, Notes, Priority, Task, Title, counts_for
 from app.apps.tasks.todo.stats import Stats, compute_stats
 
 router = APIRouter(prefix="/todo", tags=["todo"])
@@ -152,4 +152,5 @@ def read_stats(
             ),
         },
     )
-    return compute_stats([Task(**r) for r in rows], day, days)
+    # Personal statistics: shared tasks count only for the person they are assigned to.
+    return compute_stats([t for t in (Task(**r) for r in rows) if counts_for(t, db.user_id)], day, days)
