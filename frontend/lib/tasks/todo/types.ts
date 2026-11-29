@@ -129,3 +129,18 @@ export type Draft = Pick<TaskInput, "title" | "planned_date" | "deadline" | "dur
 };
 
 export type ParseResult = { tasks: Draft[]; warnings: string[] };
+
+export type LeaderboardPeriod = "week" | "month";
+
+export type LeaderboardPerson = {
+  user_id: string;
+  name: string;
+  color: string;
+  is_me: boolean;
+  done: number;
+  minutes: number;
+  on_time: number;
+  on_time_rate: number | null;
+};
+
+export type Leaderboard = { period: LeaderboardPeriod; start: string; end: string; people: LeaderboardPerson[] };

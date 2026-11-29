@@ -14,6 +14,7 @@ const todoApi = vi.hoisted(() => ({
   deleteTask: vi.fn(),
   skipTask: vi.fn(),
   stats: vi.fn(),
+  leaderboard: vi.fn(),
   routines: vi.fn(),
   parse: vi.fn(),
 }));
@@ -319,8 +320,10 @@ describe("TodoModule", () => {
         }),
       ],
     });
+    todoApi.leaderboard.mockResolvedValue({ period: "week", start: TODAY, end: TODAY, people: [] });
     render(<TodoModule />);
     expect(await screen.findByRole("img", { name: "For Julia" })).toBeInTheDocument();
+    expect(todoApi.leaderboard).toHaveBeenCalledWith("week");
     expect(screen.getAllByRole("img", { name: "Shared, for anyone" })).toHaveLength(2);
     expect(screen.getByText("by Julia")).toBeInTheDocument();
     household.current = null;

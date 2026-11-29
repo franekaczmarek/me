@@ -25,13 +25,18 @@ export function StatsCard({ version }: { version: number }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let current = true; // ignore a late answer for an older version
     todoApi
       .stats()
       .then((s) => {
+        if (!current) return;
         setStats(s);
         setError(null);
       })
-      .catch((e: Error) => setError(`Could not load statistics: ${e.message}`));
+      .catch((e: Error) => current && setError(`Could not load statistics: ${e.message}`));
+    return () => {
+      current = false;
+    };
   }, [version]);
 
   return (

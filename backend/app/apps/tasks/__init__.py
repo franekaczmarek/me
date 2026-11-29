@@ -9,13 +9,14 @@ def routers() -> list[APIRouter]:
     from app.apps.tasks.calendar import suggest, summary
     from app.apps.tasks.mail import digest
     from app.apps.tasks.mail import router as mail
-    from app.apps.tasks.todo import planner, routines
+    from app.apps.tasks.todo import leaderboard, planner, routines
     from app.apps.tasks.todo import quick_add as todo_quick_add
     from app.apps.tasks.todo import router as todo
 
     return [
         todo.router,
         routines.router,
+        leaderboard.router,
         planner.router,
         todo_quick_add.router,
         calendar.router,

@@ -1,7 +1,7 @@
 // Backend calls used by the to-do module.
 import { api } from "@/lib/api";
 import { isoDay } from "@/lib/dates";
-import type { DaysFeed, ParseResult, PlanChange, Proposal, Routine, RoutineInput, Stats, Task, TaskInput } from "./types";
+import type { DaysFeed, ParseResult, PlanChange, Proposal, Routine, RoutineInput, Stats, Task, TaskInput, Leaderboard, LeaderboardPeriod } from "./types";
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
@@ -37,6 +37,8 @@ export const todoApi = {
     ),
 
   stats: (days = 30) => api<Stats>(`/todo/stats?today=${localToday()}&days=${days}`),
+  leaderboard: (period: LeaderboardPeriod) =>
+    api<Leaderboard>(`/todo/leaderboard?today=${localToday()}&period=${period}`),
 
   routines: () => api<Routine[]>("/todo/routines"),
   createRoutine: (input: RoutineInput) => api<Routine>("/todo/routines", json("POST", input)),

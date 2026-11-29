@@ -111,3 +111,17 @@ def test_shared_events_show_in_both_calendars(
     # The partner can change it; the creator's timeline entry is not touched.
     changed = api2.put(f"/calendar/events/{shared['id']}", json={**event, "title": f"{tag} dinner at 8", "household_id": household})
     assert changed.status_code == 200
+
+
+def test_the_leaderboard_counts_shared_tasks_by_who_did_them(
+    api: TestClient, api2: TestClient, supa: Supa, supa2: Supa, household: str, tag: str
+) -> None:
+    shared = api.post("/todo/tasks", json={"title": f"{tag} dishes", "planned_date": TODAY, "household_id": household}).json()
+    private = api.post("/todo/tasks", json={"title": f"{tag} mine", "planned_date": TODAY}).json()
+    api2.post(f"/todo/tasks/{shared['id']}/complete", json={})
+    api.post(f"/todo/tasks/{private['id']}/complete", json={})
+    for client, me in ((api, supa.user_id), (api2, supa2.user_id)):
+        board = client.get("/todo/leaderboard", params={"today": TODAY, "period": "week"}).json()
+        counts = {p["user_id"]: p["done"] for p in board["people"]}
+        assert counts == {supa.user_id: 0, supa2.user_id: 1}
+        assert [p["user_id"] for p in board["people"] if p["is_me"]] == [me]

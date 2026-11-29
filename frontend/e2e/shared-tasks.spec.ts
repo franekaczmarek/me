@@ -73,6 +73,11 @@ test("a shared task for the partner shows up for them, and the owner sees who ti
     // The owner sees it done, by the partner.
     await owner.reload();
     await expect(ownerRow.getByText("by e2e-partner")).toBeVisible();
+
+    // …and the household leaderboard puts the partner first.
+    const ranking = owner.getByRole("region", { name: "Leaderboard" }).getByRole("list", { name: "Ranking" });
+    await expect(ranking.getByRole("listitem").first()).toHaveAccessibleName(/^e2e-partner: 1 shared task done/);
+    await expect(ranking.getByRole("listitem").nth(1)).toHaveAccessibleName(/: 0 shared tasks done$/);
   } finally {
     await cleanUp(ownerApi, tag);
     await cleanUp(partnerApi, tag);

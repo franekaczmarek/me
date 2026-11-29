@@ -10,6 +10,7 @@ import { DragProvider, DropZone, INBOX } from "./dnd";
 import { SuggestDialog } from "@/components/tasks/calendar/SuggestDialog";
 import { PlanDialog } from "./PlanDialog";
 import { QuickAdd } from "./QuickAdd";
+import { LeaderboardCard } from "./LeaderboardCard";
 import { RoutinesCard } from "./RoutinesCard";
 import { SmartAdd } from "./SmartAdd";
 import { StatsCard } from "./StatsCard";
@@ -206,6 +207,7 @@ export function TodoModule() {
           ) : null}
 
           <StatsCard version={version} />
+          {household && <LeaderboardCard version={version} />}
 
           <DropZone
             id={INBOX}
