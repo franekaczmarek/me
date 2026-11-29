@@ -25,7 +25,8 @@ export const LAUNCHER_URL = /^https?:\/\/[^/]+\/$/;
 export async function logIn(page: Page, path?: string, user = testUser) {
   await page.goto("/login");
   await fillLogin(page, user);
-  await expect(page).toHaveURL(LAUNCHER_URL);
+  // Signing in is a round trip to Supabase Auth, slow at times on this network.
+  await expect(page).toHaveURL(LAUNCHER_URL, { timeout: 15_000 });
   if (path) await page.goto(path);
 }
 

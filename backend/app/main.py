@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.core.timing import timing_middleware
-from app.apps import life, tasks
+from app.apps import budget, life, tasks
 from app.ecosystem import households
 from app.routers import profile, users
 
@@ -24,7 +24,7 @@ app.add_middleware(
 app.include_router(users.router)
 app.include_router(profile.router)
 app.include_router(households.router)
-for app_package in (tasks, life):
+for app_package in (tasks, life, budget):
     for app_router in app_package.routers():
         app.include_router(app_router)
 
