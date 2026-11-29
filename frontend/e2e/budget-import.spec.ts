@@ -3,8 +3,9 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { apiClient, logIn, requireTestUser, supabaseRest } from "./helpers";
 
-// Budget → Import with a PKO BP statement. Its layout is remembered beforehand (as after a first
-// import read by Claude), so the whole flow runs on the real stack without a paid Claude call.
+// Budget → Import with a PKO BP statement. Its layout and rules for every merchant in it are saved
+// beforehand (as after earlier imports read by Claude), so the whole flow runs on the real stack
+// without a paid Claude call.
 const PKO = path.join(__dirname, "../../backend/tests/apps/budget/statements/pko.csv");
 const PKO_HEADER = ["Data operacji", "Data waluty", "Typ transakcji", "Kwota", "Waluta", "Saldo po transakcji", "Opis transakcji"];
 const PKO_LAYOUT = {
@@ -31,6 +32,11 @@ test("a user imports a bank statement, reviews it, and importing it again adds n
   const print = fingerprint(PKO_HEADER);
   await db.remove("budget_import_profiles", { ledger_id: `eq.${ledger}`, fingerprint: `eq.${print}` });
   await db.insert("budget_import_profiles", { ledger_id: ledger, fingerprint: print, bank: "PKO BP", header: PKO_HEADER, mapping: PKO_LAYOUT });
+  const cats: { id: string; name: string }[] = await (await api.get(`/budget/ledgers/${ledger}/categories`)).json();
+  const id = (name: string) => cats.find((c) => c.name === name)!.id;
+  const RULES: [string, string][] = [["biedronka", "Groceries"], ["anna nowak wynajem", "Rent"], ["acme", "Salary"], ["netflix", "Subscriptions"]];
+  for (const [pattern] of RULES) await db.remove("budget_rules", { ledger_id: `eq.${ledger}`, pattern: `eq.${pattern}` });
+  for (const [pattern, name] of RULES) await db.insert("budget_rules", { ledger_id: ledger, pattern, category_id: id(name) });
   try {
     await page.goto("/budget/import");
     await page.getByLabel("Into account").selectOption({ label: `${tag} pko` });
@@ -40,10 +46,16 @@ test("a user imports a bank statement, reviews it, and importing it again adds n
     const review = page.getByRole("region", { name: "Review import" });
     await expect(review).toContainText("PKO BP");
     await expect(review.getByRole("list", { name: "Rows" }).getByRole("listitem")).toHaveCount(4);
-    const netflix = review.getByRole("listitem").filter({ hasText: "netflix" });
-    await netflix.getByRole("checkbox").uncheck();
+    // Every row comes categorised by a rule.
     const shop = review.getByRole("listitem").filter({ hasText: "BIEDRONKA" });
-    await shop.getByRole("combobox").selectOption({ label: "  Groceries" });
+    await expect(shop.getByRole("combobox")).toHaveValue(id("Groceries"));
+    await expect(review.getByText("From your rule")).toHaveCount(4);
+    const netflix = review.getByRole("listitem").filter({ hasText: "netflix" });
+    await netflix.getByRole("checkbox", { name: /^Import/ }).uncheck();
+    // The rent is actually utilities here: changed and remembered for next time.
+    const rent = review.getByRole("listitem").filter({ hasText: "ANNA NOWAK" });
+    await rent.getByRole("combobox").selectOption({ label: "  Utilities" });
+    await expect(rent.getByLabel(/Remember “anna nowak wynajem”/)).toBeChecked();
     await review.getByRole("button", { name: "Import 3 transactions" }).click();
     await expect(page.getByRole("region", { name: "Import finished" })).toContainText("Imported 3 transactions");
 
@@ -51,6 +63,9 @@ test("a user imports a bank statement, reviews it, and importing it again adds n
     await page.getByRole("link", { name: "See transactions" }).click();
     await page.getByLabel("Account filter").selectOption({ label: `${tag} pko` });
     await expect(page.getByText("Food › Groceries")).toBeVisible();
+    await expect(page.getByText("Home › Utilities")).toBeVisible();
+    const rules: { pattern: string; category_id: string }[] = await (await api.get(`/budget/ledgers/${ledger}/rules`)).json();
+    expect(rules.find((r) => r.pattern === "anna nowak wynajem")?.category_id).toBe(id("Utilities"));
 
     // The same file again: three are already there, only the one left out can be added.
     await page.goto("/budget/import");
@@ -66,5 +81,6 @@ test("a user imports a bank statement, reviews it, and importing it again adds n
     for (const t of txs.items) await api.delete(`/budget/transactions/${t.id}`);
     await api.delete(`/budget/accounts/${account.id}`);
     await db.remove("budget_import_profiles", { ledger_id: `eq.${ledger}`, fingerprint: `eq.${print}` });
+    for (const [pattern] of RULES) await db.remove("budget_rules", { ledger_id: `eq.${ledger}`, pattern: `eq.${pattern}` });
   }
 });

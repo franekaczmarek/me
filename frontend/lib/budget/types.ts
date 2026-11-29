@@ -194,6 +194,14 @@ export type ImportRow = {
   dedupe_hash: string;
   /** Already in the account: not imported again. */
   duplicate: boolean;
+  /** Suggested category: from a rule (automatic) or Claude (to review). */
+  category_id?: string | null;
+  source?: "rule" | "claude" | null;
+  confidence?: "high" | "medium" | "low" | null;
+  /** The merchant a confirmed category is remembered under ("" = none). */
+  merchant?: string;
+  /** Claude's question when it couldn't tell. */
+  question?: string | null;
 };
 
 export type StatementImport = {
@@ -208,6 +216,16 @@ export type StatementImport = {
   imported: number;
   created_at: string;
   imported_at: string | null;
+  warning?: string | null;
 };
 
-export type ConfirmRow = { index: number; include?: boolean; category_id?: string | null; description?: string };
+export type ConfirmRow = {
+  index: number;
+  include?: boolean;
+  category_id?: string | null;
+  description?: string;
+  /** Remember the category for the row's merchant. */
+  remember?: boolean;
+};
+
+export type Rule = { id: string; ledger_id: string; pattern: string; category_id: string; hits: number };

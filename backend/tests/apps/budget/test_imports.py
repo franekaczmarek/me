@@ -48,6 +48,8 @@ def test_a_new_bank_is_read_by_claude_once_and_remembered(api: TestClient, fake_
     claude.reply(layout("pko"))
     fake_db.reply(201)  # profile saved
     fake_db.reply(200, [])  # nothing imported before
+    fake_db.reply(200, [])  # categories (none: nothing to suggest)
+    fake_db.reply(200, [])  # rules
     fake_db.reply_with(echo_import)
     response = upload(api)
     assert response.status_code == 201, response.text
@@ -73,6 +75,8 @@ def test_a_known_bank_needs_no_claude_and_duplicates_are_marked(api: TestClient,
         return httpx.Response(200, json=[{"dedupe_hash": first}])
 
     fake_db.reply_with(already)
+    fake_db.reply(200, [])  # categories
+    fake_db.reply(200, [])  # rules
     fake_db.reply_with(echo_import)
     body = upload(api, "mbank").json()
     assert claude.calls == []
@@ -141,3 +145,53 @@ def test_confirm_twice_or_with_foreign_categories_is_refused(api: TestClient, fa
     fake_db.reply(200, [IMPORT_ROW])
     fake_db.reply(200, [])
     assert api.post(f"/budget/imports/{IMPORT}/confirm", json={"rows": [{"index": 0, "category_id": FOOD}]}).status_code == 422
+
+
+GROC = "00000000-0000-0000-0000-00000000000a"
+
+
+def test_confirm_keeps_suggestions_and_learns_rules(api: TestClient, fake_db: FakeSupabase) -> None:
+    rows = [
+        {**IMPORT_ROW["rows"][0], "category_id": GROC, "source": "claude", "confidence": "high", "merchant": "biedronka"},
+        {**IMPORT_ROW["rows"][2], "category_id": None, "merchant": "acme", "question": "What is this?"},
+        {**IMPORT_ROW["rows"][3], "category_id": GROC, "source": "rule", "confidence": "high", "merchant": "netflix"},
+    ]
+    fake_db.reply(200, [{**IMPORT_ROW, "rows": rows}])
+    fake_db.reply(200, [{"id": FOOD}])
+    fake_db.reply(201, [{"id": "t0"}, {"id": "t2"}, {"id": "t3"}])
+    fake_db.reply(201)  # rules
+    fake_db.reply(200, [{**IMPORT_ROW, "status": "done", "imported": 3, "imported_at": "2026-03-04T10:01:00+00:00"}])
+    # Row 0 keeps Claude's suggestion; row 2 gets an answer; row 3 keeps its rule (nothing to learn).
+    api.post(f"/budget/imports/{IMPORT}/confirm", json={"rows": [{"index": 2, "category_id": FOOD}]})
+    saved = json.loads(fake_db.requests[2].content)
+    assert [r["category_id"] for r in saved] == [GROC, FOOD, GROC]
+    rules = json.loads(fake_db.requests[3].content)
+    assert sorted((r["pattern"], r["category_id"]) for r in rules) == [("acme", FOOD), ("biedronka", GROC)]
+    assert fake_db.requests[3].url.params["on_conflict"] == "ledger_id,pattern"
+
+
+def test_confirm_without_remembering(api: TestClient, fake_db: FakeSupabase) -> None:
+    rows = [{**IMPORT_ROW["rows"][0], "category_id": GROC, "source": "claude", "merchant": "biedronka"}]
+    fake_db.reply(200, [{**IMPORT_ROW, "rows": rows}])
+    fake_db.reply(201, [{"id": "t0"}])
+    fake_db.reply(200, [{**IMPORT_ROW, "status": "done", "imported": 1, "imported_at": "2026-03-04T10:01:00+00:00"}])
+    api.post(f"/budget/imports/{IMPORT}/confirm", json={"rows": [{"index": 0, "remember": False}]})
+    assert [r.method for r in fake_db.requests] == ["GET", "POST", "PATCH"]  # no rules saved
+
+
+def test_a_failing_claude_doesnt_stop_the_import(api: TestClient, fake_db: FakeSupabase, claude: FakeClaude) -> None:
+    import anthropic
+
+    rows = read_table(decode((FILES / "mbank.csv").read_bytes()))
+    fake_db.reply(200, [LEDGER_ROW])
+    fake_db.reply(200, [{"id": ACCOUNT}])
+    fake_db.reply(200, [{"fingerprint": fingerprint(rows[8]), "bank": "mBank", "mapping": MAPPINGS["mbank"].model_dump()}])
+    fake_db.reply(200, [])
+    fake_db.reply(200, [{"id": GROC, "ledger_id": LEDGER, "parent_id": None, "name": "Groceries", "kind": "expense",
+                         "color": "#4cc9a0", "archived": False, "position": 0}])
+    fake_db.reply(200, [])
+    claude.result = anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
+    fake_db.reply_with(echo_import)
+    body = upload(api, "mbank").json()
+    assert body["warning"] == "No category suggestions this time: Can't reach Claude right now."
+    assert len(body["rows"]) == 6 and all(r["category_id"] is None for r in body["rows"])

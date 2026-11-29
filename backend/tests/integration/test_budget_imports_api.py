@@ -49,7 +49,7 @@ def test_import_review_confirm_and_never_twice(api: TestClient, account: dict, c
     # The same file again: the layout is remembered (no Claude), the three imported rows are duplicates.
     claude.calls.clear()
     second = upload(api, account).json()
-    assert claude.calls == []
+    assert not any("layout of a bank statement" in call["system"] for call in claude.calls)  # remembered
     assert [r["duplicate"] for r in second["rows"]] == [True, True, True, False]
     again = api.post(f"/budget/imports/{second['id']}/confirm", json={}).json()
     assert again["imported"] == 1  # only the one left out before
@@ -87,3 +87,63 @@ def test_live_claude_reads_each_banks_layout(bank: str) -> None:
     want = [(r.amount, r.description) for r in apply_mapping(rows, expected)[0]]
     assert [a for a, _ in got] == [a for a, _ in want]
     assert all(d for _, d in got)
+
+
+def test_categories_are_suggested_then_learned_as_rules(api: TestClient, supa: Supa, account: dict, claude: FakeClaude, tag: str) -> None:
+    cats = {c["name"]: c["id"] for c in api.get(f"/budget/ledgers/{account['ledger']}/categories").json()}
+    claude.reply_next({**MAPPINGS["pko"].model_dump(), "bank": "PKO BP"})
+    claude.reply_next({"rows": [
+        {"index": 0, "category_id": cats["Groceries"], "confidence": "high", "merchant": "biedronka", "question": None},
+        {"index": 1, "category_id": None, "confidence": "low", "merchant": "anna nowak wynajem", "question": "Is this the rent?"},
+        {"index": 2, "category_id": cats["Salary"], "confidence": "high", "merchant": "acme", "question": None},
+        {"index": 3, "category_id": cats["Subscriptions"], "confidence": "medium", "merchant": "netflix", "question": None},
+    ]})
+    first = upload(api, account).json()
+    by_index = {r["index"]: r for r in first["rows"]}
+    assert (by_index[0]["category_id"], by_index[0]["source"]) == (cats["Groceries"], "claude")
+    assert (by_index[1]["category_id"], by_index[1]["question"]) == (None, "Is this the rent?")
+    # The user answers the question; everything else stays as suggested.
+    api.post(f"/budget/imports/{first['id']}/confirm", json={"rows": [{"index": 1, "category_id": cats["Rent"]}]})
+    rules = {r["pattern"]: r["category_id"] for r in api.get(f"/budget/ledgers/{account['ledger']}/rules").json()}
+    assert rules["biedronka"] == cats["Groceries"] and rules["anna nowak wynajem"] == cats["Rent"]
+
+    # Another account, same kind of file: rules categorise it without asking Claude.
+    other = api.post(f"/budget/ledgers/{account['ledger']}/accounts", json={"name": f"{tag} second"}).json()
+    try:
+        claude.calls.clear()
+        second = api.post(f"/budget/ledgers/{account['ledger']}/imports", data={"account_id": other["id"]},
+                          files={"file": ("pko.csv", PKO, "text/csv")}).json()
+        assert claude.calls == []  # layout remembered, every row matched a rule
+        assert [(r["source"], r["category_id"]) for r in second["rows"]] == [
+            ("rule", cats["Groceries"]), ("rule", cats["Rent"]), ("rule", cats["Salary"]), ("rule", cats["Subscriptions"]),
+        ]
+        api.delete(f"/budget/imports/{second['id']}")
+    finally:
+        api.delete(f"/budget/accounts/{other['id']}")
+        for pattern in ("biedronka", "anna nowak wynajem", "acme", "netflix"):
+            supa.rest("DELETE", "budget_rules", params={"ledger_id": f"eq.{account['ledger']}", "pattern": f"eq.{pattern}"})
+
+
+@pytest.mark.skipif(
+    not (os.environ.get("RUN_CLAUDE_TESTS") == "1" and get_settings().anthropic_api_key),
+    reason="Live Claude test: set RUN_CLAUDE_TESTS=1 and ANTHROPIC_API_KEY (costs money)",
+)
+def test_live_claude_categorises_polish_transactions(api: TestClient, supa: Supa) -> None:
+    from app.apps.budget.categorize import suggest
+    from app.core.supabase import Supabase, get_http_client
+
+    ledger = next(b for b in api.get("/budget/ledgers").json() if not b["shared"])["id"]
+    cats = {c["id"]: c["name"] for c in api.get(f"/budget/ledgers/{ledger}/categories").json()}
+    db = Supabase(get_http_client(), supa.token, supa.user_id)
+    rows = [
+        {"index": 0, "amount": "-54.20", "description": "BIEDRONKA 1234 KRAKÓW ZAKUP PRZY UŻYCIU KARTY", "payee": "", "duplicate": False},
+        {"index": 1, "amount": "-250.00", "description": "ORLEN STACJA NR 432 WARSZAWA", "payee": "", "duplicate": False},
+        {"index": 2, "amount": "8450.00", "description": "WYNAGRODZENIE ZA 02/2026", "payee": "ACME SP. Z O.O.", "duplicate": False},
+        {"index": 3, "amount": "-89.99", "description": "Płatność web www.netflix.com", "payee": "", "duplicate": False},
+        {"index": 4, "amount": "-250.00", "description": "PRZELEW", "payee": "JAN KOWALSKI", "duplicate": False},
+    ]
+    result = suggest(db, get_claude(user=None), ledger, rows)  # type: ignore[arg-type]
+    got = {i: cats.get(str(s.category_id)) for i, s in result.items()}
+    assert (got[0], got[1], got[2], got[3]) == ("Groceries", "Fuel", "Salary", "Subscriptions")
+    assert result[0].merchant == "biedronka"
+    assert result[4].question  # a transfer to a person: Claude asks what it was

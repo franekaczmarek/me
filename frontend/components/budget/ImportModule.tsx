@@ -9,7 +9,7 @@ import { formatMoney } from "@/lib/budget/money";
 import type { Account, Category, Ledger, StatementImport } from "@/lib/budget/types";
 import { card, errorBox, incomeText, input, label, primary, secondary, textButton } from "./ui";
 
-type Choice = { include: boolean; category_id: string };
+type Choice = { include: boolean; category_id: string; remember: boolean };
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 function CategoryPicker({ categories, value, onChange, income, name }: {
@@ -75,7 +75,11 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
     try {
       const result = await budgetApi.uploadStatement(ledger.id, accountId, file);
       setCurrent(result);
-      setChoices(Object.fromEntries(result.rows.map((r) => [r.index, { include: !r.duplicate, category_id: "" }])));
+      setChoices(
+        Object.fromEntries(
+          result.rows.map((r) => [r.index, { include: !r.duplicate, category_id: r.category_id ?? "", remember: true }]),
+        ),
+      );
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -90,7 +94,12 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
     try {
       const done = await budgetApi.confirmImport(
         current.id,
-        current.rows.map((r) => ({ index: r.index, include: choices[r.index]?.include ?? false, category_id: choices[r.index]?.category_id || null })),
+        current.rows.map((r) => ({
+          index: r.index,
+          include: choices[r.index]?.include ?? false,
+          category_id: choices[r.index]?.category_id || null,
+          remember: choices[r.index]?.remember ?? true,
+        })),
       );
       setCurrent(done);
       await loadRecent();
@@ -136,6 +145,7 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
 
   if (current) {
     const duplicates = current.rows.filter((r) => r.duplicate).length;
+    const questions = current.rows.filter((r) => !r.duplicate && r.question && !choices[r.index]?.category_id).length;
     return (
       <section aria-label="Review import" className={`${card} flex flex-col gap-4 p-5`}>
         <header className="flex flex-wrap items-baseline justify-between gap-3">
@@ -159,6 +169,13 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
           </div>
         </header>
         {error && <p className={errorBox}>{error}</p>}
+        {current.warning && <p className="text-xs text-stone-500 dark:text-zinc-400">{current.warning}</p>}
+        {questions > 0 && (
+          <p className="text-sm text-stone-600 dark:text-zinc-300">
+            Claude has {questions} {questions === 1 ? "question" : "questions"}: pick a category where asked. Your choices are
+            remembered for next time.
+          </p>
+        )}
         <ul aria-label="Rows" className="flex flex-col divide-y divide-stone-100 dark:divide-zinc-800">
           {current.rows.map((r) => {
             const income = !r.amount.startsWith("-");
@@ -179,9 +196,12 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
                   </span>
                   {r.payee && <span className="block truncate text-xs text-stone-500 dark:text-zinc-400">{r.description}</span>}
                   {r.duplicate && <span className="text-xs font-medium text-stone-500">Already imported</span>}
+                  {!r.duplicate && r.question && (
+                    <span className="block text-xs font-medium text-[#c2412f] dark:text-[#ffb3a8]">{r.question}</span>
+                  )}
                 </span>
                 {!r.duplicate && (
-                  <span className="w-44 shrink-0">
+                  <span className="flex w-60 shrink-0 flex-col gap-1">
                     <CategoryPicker
                       name={`Category of ${r.description || r.payee}`}
                       categories={categories}
@@ -189,6 +209,25 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
                       value={choice?.category_id ?? ""}
                       onChange={(id) => set(r.index, { category_id: id })}
                     />
+                    <span className="flex items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-zinc-400">
+                      <span>
+                        {choice?.category_id && choice.category_id === r.category_id
+                          ? r.source === "rule"
+                            ? "From your rule"
+                            : `Claude's ${r.confidence === "low" ? "guess" : "suggestion"}`
+                          : ""}
+                      </span>
+                      {r.merchant && choice?.category_id && !(r.source === "rule" && choice.category_id === r.category_id) && (
+                        <label className="flex items-center gap-1" title={`Next time, "${r.merchant}" goes to this category`}>
+                          <input
+                            type="checkbox"
+                            checked={choice.remember}
+                            onChange={(e) => set(r.index, { remember: e.target.checked })}
+                          />
+                          Remember “{r.merchant}”
+                        </label>
+                      )}
+                    </span>
                   </span>
                 )}
                 <span className={`w-28 shrink-0 text-right text-sm font-semibold tabular-nums ${income ? incomeText : "text-stone-800 dark:text-zinc-100"}`}>

@@ -8,7 +8,7 @@ marked as duplicates and not imported again. The statement file itself is not ke
 
 import json
 from datetime import UTC, date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Form, HTTPException, Response, UploadFile, status
@@ -27,6 +27,7 @@ from app.apps.budget.statements import (
     read_table,
     usable,
 )
+from app.apps.budget.categorize import learn, suggest
 from app.core.claude import OptionalClaudeDep, ask_structured
 from app.core.supabase import Supabase, SupabaseDep, one_or_404, parallel
 
@@ -98,6 +99,14 @@ class ImportRow(BaseModel):
     dedupe_hash: str
     #: Already in the account: not imported again.
     duplicate: bool = False
+    #: Suggested category: from a rule (applied without asking) or from Claude (to review).
+    category_id: UUID | None = None
+    source: Literal["rule", "claude"] | None = None
+    confidence: Literal["high", "medium", "low"] | None = None
+    #: The merchant key a confirmed category is remembered under ("" = none).
+    merchant: str = ""
+    #: Claude's question when it couldn't tell.
+    question: str | None = None
 
 
 class ImportOut(BaseModel):
@@ -112,12 +121,17 @@ class ImportOut(BaseModel):
     imported: int
     created_at: datetime
     imported_at: datetime | None
+    #: Something went wrong on the way but the import can go on (e.g. Claude couldn't suggest categories).
+    warning: str | None = None
 
 
 class ConfirmRow(BaseModel):
     index: int
     include: bool = True
+    #: Leave out to keep the suggested category; null = uncategorized.
     category_id: UUID | None = None
+    #: Remember the category for the row's merchant.
+    remember: bool = True
     description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
 
 
@@ -204,6 +218,12 @@ def upload_statement(
                   dedupe_hash=h, duplicate=h in already)
         for r, h in zip(parsed, hashes, strict=True)
     ]
+    warning = None
+    try:
+        suggestions = suggest(db, claude, ledger_id, [r.model_dump(mode="json") for r in rows])
+    except HTTPException as exc:
+        suggestions, warning = {}, f"No category suggestions this time: {exc.detail}"
+    rows = [r.model_copy(update=suggestions[r.index].model_dump()) if r.index in suggestions else r for r in rows]
     created = db.rest(
         "POST",
         IMPORTS,
@@ -211,7 +231,7 @@ def upload_statement(
         json={"ledger_id": str(ledger_id), "account_id": str(account_id), "file_name": (file.filename or "")[:200],
               "bank": bank, "rows": [r.model_dump(mode="json") for r in rows], "skipped": skipped},
     )[0]
-    return ImportOut(**created)
+    return ImportOut(**created, warning=warning)
 
 
 @router.get("/ledgers/{ledger_id}/imports", response_model=list[ImportOut])
@@ -232,20 +252,24 @@ def confirm_import(import_id: UUID, body: ConfirmIn, db: SupabaseDep) -> Any:
     if current.status != "review":
         raise HTTPException(status.HTTP_409_CONFLICT, "This import is already done")
     choices = {c.index: c for c in body.rows}
-    category_ids = {str(c.category_id) for c in body.rows if c.include and c.category_id}
+    category_ids = {str(c.category_id) for c in body.rows if c.include and c.category_id}  # suggestions were checked
     if category_ids:
         found = db.rest("GET", CATEGORIES, params={"id": f"in.({','.join(category_ids)})", "ledger_id": f"eq.{current.ledger_id}", "select": "id"})
         if len(found) != len(category_ids):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose categories of this budget")
     new = []
+    learned: dict[str, str] = {}
     for row in current.rows:
         choice = choices.get(row.index, ConfirmRow(index=row.index))
         if row.duplicate or not choice.include:
             continue
+        category = choice.category_id if "category_id" in choice.model_fields_set else row.category_id
+        if category and row.merchant and choice.remember and not (row.source == "rule" and category == row.category_id):
+            learned[row.merchant] = str(category)
         new.append({
             "ledger_id": str(current.ledger_id), "account_id": str(current.account_id), "date": row.date.isoformat(),
             "amount": f"{row.amount:.2f}", "description": choice.description if choice.description is not None else row.description,
-            "payee": row.payee, "category_id": str(choice.category_id) if choice.category_id else None, "status": "actual",
+            "payee": row.payee, "category_id": str(category) if category else None, "status": "actual",
             "import_id": str(import_id), "dedupe_hash": row.dedupe_hash,
         })
     inserted = 0
@@ -258,6 +282,7 @@ def confirm_import(import_id: UUID, body: ConfirmIn, db: SupabaseDep) -> Any:
             prefer="return=representation,resolution=ignore-duplicates",
         )
         inserted += len(saved)
+    learn(db, current.ledger_id, learned)
     return db.rest(
         "PATCH",
         IMPORTS,

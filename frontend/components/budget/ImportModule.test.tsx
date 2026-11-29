@@ -57,9 +57,9 @@ describe("ImportModule", () => {
     await user.selectOptions(within(region).getByRole("combobox", { name: "Category of BIEDRONKA" }), "groc");
     await user.click(within(region).getByRole("button", { name: "Import 1 transaction" }));
     expect(budgetApi.confirmImport).toHaveBeenCalledWith("i1", [
-      { index: 0, include: true, category_id: "groc" },
-      { index: 1, include: false, category_id: null },
-      { index: 2, include: false, category_id: null },
+      { index: 0, include: true, category_id: "groc", remember: true },
+      { index: 1, include: false, category_id: null, remember: true },
+      { index: 2, include: false, category_id: null, remember: true },
     ]);
     expect(await screen.findByRole("region", { name: "Import finished" })).toHaveTextContent("Imported 1 transaction into Main account");
   });
@@ -72,5 +72,30 @@ describe("ImportModule", () => {
     await user.upload(screen.getByLabelText("Statement file (CSV)"), new File(["x"], "x.csv"));
     await user.click(screen.getByRole("button", { name: "Read the file" }));
     expect(await screen.findByText("This file couldn't be read as a bank statement.")).toBeInTheDocument();
+  });
+
+  it("pre-fills suggested categories, shows Claude's questions and remembers choices", async () => {
+    budgetApi.uploadStatement.mockResolvedValue({
+      ...review,
+      rows: [
+        { ...review.rows[0], category_id: "groc", source: "rule", confidence: "high", merchant: "biedronka" },
+        review.rows[1],
+        { ...review.rows[2], category_id: null, merchant: "acme", question: "Is this your salary?" },
+      ],
+    });
+    const { user } = await readFile();
+    const region = await screen.findByRole("region", { name: "Review import" });
+    expect(within(region).getByRole("combobox", { name: "Category of BIEDRONKA" })).toHaveValue("groc");
+    expect(within(region).getByText("From your rule")).toBeInTheDocument();
+    expect(within(region).queryByText(/Remember “biedronka”/)).not.toBeInTheDocument(); // already a rule
+    expect(within(region).getByText("Is this your salary?")).toBeInTheDocument();
+    expect(region).toHaveTextContent("Claude has 1 question");
+    await user.selectOptions(within(region).getByRole("combobox", { name: "Category of WYNAGRODZENIE" }), "salary");
+    expect(region).not.toHaveTextContent("Claude has 1 question");
+    await user.click(within(region).getByLabelText(/Remember “acme”/));
+    await user.click(within(region).getByRole("button", { name: "Import 2 transactions" }));
+    expect(budgetApi.confirmImport).toHaveBeenCalledWith("i1", expect.arrayContaining([
+      { index: 2, include: true, category_id: "salary", remember: false },
+    ]));
   });
 });

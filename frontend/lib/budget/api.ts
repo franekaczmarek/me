@@ -13,6 +13,7 @@ import type {
   Occurrence,
   Recurring,
   RecurringInput,
+  Rule,
   Settlement,
   StatementImport,
   SettlementInput,
@@ -103,6 +104,9 @@ export const budgetApi = {
   imports: (ledgerId: string) => api<StatementImport[]>(`/budget/ledgers/${ledgerId}/imports`),
   confirmImport: (id: string, rows: ConfirmRow[]) => api<StatementImport>(`/budget/imports/${id}/confirm`, json("POST", { rows })),
   deleteImport: (id: string) => api<void>(`/budget/imports/${id}`, json("DELETE")),
+  rules: (ledgerId: string) => api<Rule[]>(`/budget/ledgers/${ledgerId}/rules`),
+  updateRule: (id: string, categoryId: string) => api<Rule>(`/budget/rules/${id}`, json("PATCH", { category_id: categoryId })),
+  deleteRule: (id: string) => api<void>(`/budget/rules/${id}`, json("DELETE")),
   trend: (ledgerId: string, end: string, months = 12) =>
     api<TrendPoint[]>(`/budget/ledgers/${ledgerId}/trend${query({ end, months })}`),
 };

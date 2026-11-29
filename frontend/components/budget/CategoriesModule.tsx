@@ -5,6 +5,7 @@ import { budgetApi } from "@/lib/budget/api";
 import { type CategoryNode, categoryTree } from "@/lib/budget/categories";
 import type { Category, CategoryKind, Ledger } from "@/lib/budget/types";
 import { PALETTE } from "@/lib/colors";
+import { RulesCard } from "./RulesCard";
 import { card, errorBox, input, secondary, textButton } from "./ui";
 
 type Editing = { id: string } | { parent: string | null; kind: CategoryKind } | null;
@@ -184,6 +185,7 @@ export function CategoriesModule({ ledger }: { ledger: Ledger }) {
         {column("expense", "Spending")}
         {column("income", "Income")}
       </div>
+      <RulesCard ledger={ledger} categories={categories} />
     </div>
   );
 }

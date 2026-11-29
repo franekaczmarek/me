@@ -4,12 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CategoriesModule } from "./CategoriesModule";
 import { categories, ledger } from "./fixtures";
 
-const budgetApi = vi.hoisted(() => ({ categories: vi.fn(), createCategory: vi.fn(), updateCategory: vi.fn(), deleteCategory: vi.fn() }));
+const budgetApi = vi.hoisted(() => ({
+  categories: vi.fn(), createCategory: vi.fn(), updateCategory: vi.fn(), deleteCategory: vi.fn(),
+  rules: vi.fn(), updateRule: vi.fn(), deleteRule: vi.fn(),
+}));
 vi.mock("@/lib/budget/api", () => ({ budgetApi }));
 
 beforeEach(() => {
   budgetApi.categories.mockResolvedValue(categories);
-  for (const fn of [budgetApi.createCategory, budgetApi.updateCategory, budgetApi.deleteCategory]) fn.mockResolvedValue({});
+  for (const fn of [budgetApi.createCategory, budgetApi.updateCategory, budgetApi.deleteCategory, budgetApi.updateRule, budgetApi.deleteRule]) fn.mockResolvedValue({});
+  budgetApi.rules.mockResolvedValue([{ id: "r1", ledger_id: "l1", pattern: "biedronka", category_id: "groc", hits: 3 }]);
 });
 
 describe("CategoriesModule", () => {
@@ -45,5 +49,17 @@ describe("CategoriesModule", () => {
     await userEvent.click(within(row).getByRole("button", { name: "Delete…" }));
     await userEvent.click(within(row).getByRole("button", { name: "Delete" }));
     expect(budgetApi.deleteCategory).toHaveBeenCalledWith("home");
+  });
+
+  it("lists learned rules, changes their category and forgets them", async () => {
+    render(<CategoriesModule ledger={ledger} />);
+    const rules = await screen.findByRole("region", { name: "Rules" });
+    const rule = await within(rules).findByRole("listitem", { name: "biedronka" });
+    expect(within(rule).getByRole("combobox")).toHaveValue("groc");
+    expect(within(rule).getByRole("option", { name: "Food › Groceries" })).toBeInTheDocument();
+    await userEvent.selectOptions(within(rule).getByRole("combobox"), "home");
+    expect(budgetApi.updateRule).toHaveBeenCalledWith("r1", "home");
+    await userEvent.click(within(rule).getByRole("button", { name: "Forget" }));
+    expect(budgetApi.deleteRule).toHaveBeenCalledWith("r1");
   });
 });

@@ -17,19 +17,28 @@ class FakeClaude:
     def __init__(self) -> None:
         self.calls: list[dict] = []
         self.result: object = None
+        #: Replies for the next calls, in order; when empty, `result` answers every call.
+        self.queue: list[object] = []
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
 
     def _create(self, **kwargs):
         self.calls.append(kwargs)
-        if isinstance(self.result, Exception):
-            raise self.result
-        return self.result
+        result = self.queue.pop(0) if self.queue else self.result
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    @staticmethod
+    def _message(data: object, stop_reason: str) -> SimpleNamespace:
+        text = data if isinstance(data, str) else json.dumps(data)
+        return SimpleNamespace(stop_reason=stop_reason, content=[SimpleNamespace(type="text", text=text)], _request_id="req_1")
 
     def reply(self, data: object, stop_reason: str = "end_turn") -> None:
-        text = data if isinstance(data, str) else json.dumps(data)
-        self.result = SimpleNamespace(
-            stop_reason=stop_reason, content=[SimpleNamespace(type="text", text=text)], _request_id="req_1"
-        )
+        self.result = self._message(data, stop_reason)
+
+    def reply_next(self, data: object, stop_reason: str = "end_turn") -> None:
+        """Queues a reply for one call (after any queued before it)."""
+        self.queue.append(self._message(data, stop_reason))
 
 
 @pytest.fixture
