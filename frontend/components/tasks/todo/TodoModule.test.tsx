@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Day, DaysFeed, Task } from "@/lib/tasks/todo/types";
@@ -153,6 +154,29 @@ describe("TodoModule", () => {
     finish();
     await vi.waitFor(() => expect(todoApi.days).toHaveBeenCalledTimes(2));
     expect(todoApi.days).toHaveBeenLastCalledWith(false);
+  });
+
+  it("ignores an older load that answers after a newer one (StrictMode loads twice)", async () => {
+    let answerStale!: (f: DaysFeed) => void;
+    const reportDone = {
+      ...feed,
+      days: feed.days.map((d) =>
+        d.date === TODAY ? { ...d, tasks: d.tasks.map((t) => (t.id === "report" ? { ...t, status: "done" as const, completed_at: "x" } : t)) } : d,
+      ),
+    };
+    todoApi.days
+      .mockImplementationOnce(() => new Promise((resolve) => (answerStale = resolve))) // first mount's load: slow
+      .mockResolvedValueOnce(feed) // second mount's load
+      .mockResolvedValueOnce(reportDone); // reload after the check-off
+    render(
+      <StrictMode>
+        <TodoModule />
+      </StrictMode>,
+    );
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Complete Finish the report" }));
+    await vi.waitFor(() => expect(todoApi.days).toHaveBeenCalledTimes(3));
+    await act(async () => answerStale(feed)); // the old answer arrives last
+    expect(screen.getByRole("checkbox", { name: "Reopen Finish the report" })).toBeInTheDocument();
   });
 
   it("puts a failed check-off back", async () => {

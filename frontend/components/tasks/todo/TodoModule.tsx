@@ -33,16 +33,18 @@ export function TodoModule() {
   const centred = useRef(false);
   // Changes still waiting for the server; a feed loaded meanwhile would undo the newer ones on screen.
   const pending = useRef(0);
+  // Only the most recently started load may update the screen: an older, slower one (e.g. the
+  // first of StrictMode's two initial loads, which also syncs routines) would bring back old state.
+  const latestLoad = useRef(0);
 
-  const reload = useCallback(
-    (sync = true) =>
-      todoApi.days(sync).then((f) => {
-        if (pending.current > 0) return;
-        setFeed(f);
-        setVersion((v) => v + 1);
-      }),
-    [],
-  );
+  const reload = useCallback((sync = true) => {
+    const load = ++latestLoad.current;
+    return todoApi.days(sync).then((f) => {
+      if (load !== latestLoad.current || pending.current > 0) return;
+      setFeed(f);
+      setVersion((v) => v + 1);
+    });
+  }, []);
 
   useEffect(() => {
     reload().catch((e: Error) => setError(`Could not load your tasks: ${e.message}`));
