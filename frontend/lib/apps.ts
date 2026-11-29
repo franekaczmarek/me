@@ -20,6 +20,7 @@ export const ROUTES = {
   calendar: "/tasks/calendar",
   mail: "/tasks/mail",
   timeline: "/life/timeline",
+  overview: "/budget/overview",
   transactions: "/budget/transactions",
   recurring: "/budget/recurring",
   plan: "/budget/plan",
@@ -56,8 +57,9 @@ export const APPS: MeApp[] = [
     description: "Where your money comes from and goes.",
     icon: "💰",
     color: "#f2c14e",
-    href: ROUTES.transactions,
+    href: ROUTES.overview,
     tabs: [
+      { href: ROUTES.overview, label: "Overview" },
       { href: ROUTES.transactions, label: "Transactions" },
       { href: ROUTES.plan, label: "Plan" },
       { href: ROUTES.recurring, label: "Bills & income" },

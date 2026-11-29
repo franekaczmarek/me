@@ -36,7 +36,7 @@ describe("apps registry", () => {
       "/timeline": "/life/timeline",
       "/tasks": "/tasks/todo",
       "/life": "/life/timeline",
-      "/budget": "/budget/transactions",
+      "/budget": "/budget/overview",
     });
   });
 });

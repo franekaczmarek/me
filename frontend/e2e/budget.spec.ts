@@ -38,7 +38,7 @@ test("a user tracks spending, splits a receipt and moves money to savings", asyn
   try {
     // From the launcher into Budget → Accounts: add two accounts.
     await page.getByRole("link", { name: "Open Budget" }).click();
-    await expect(page).toHaveURL(/\/budget\/transactions$/);
+    await expect(page).toHaveURL(/\/budget\/overview$/);
     await page.getByRole("navigation", { name: "Budget tabs" }).getByRole("link", { name: "Accounts" }).click();
     for (const [name, kind, opening] of [[`${tag} current`, "Current account", "1000"], [`${tag} savings`, "Savings", "0"]]) {
       await page.getByRole("button", { name: "Add account" }).click();
