@@ -24,6 +24,16 @@ def test_me_rejects_expired_token(client: TestClient) -> None:
     assert client.get("/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
 
 
+def test_me_accepts_a_token_issued_a_moment_ahead_of_our_clock(client: TestClient) -> None:
+    token = make_token(issued_in=2)  # Supabase's clock runs slightly ahead
+    assert client.get("/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+
+def test_me_rejects_a_token_issued_far_in_the_future(client: TestClient) -> None:
+    token = make_token(issued_in=120)
+    assert client.get("/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+
+
 def test_me_rejects_token_signed_with_other_key(client: TestClient) -> None:
     token = make_token(private_key=ec.generate_private_key(ec.SECP256R1()))
     assert client.get("/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401

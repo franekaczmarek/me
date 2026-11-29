@@ -37,6 +37,9 @@ def get_jwks_client() -> jwt.PyJWKClient:
     )
 
 
+CLOCK_SKEW_SECONDS = 10
+
+
 def get_signing_key(token: str):
     """Return the public key that signed the token. Overridden in tests."""
     return get_jwks_client().get_signing_key_from_jwt(token).key
@@ -50,6 +53,9 @@ def decode_token(token: str) -> dict:
         algorithms=ALLOWED_ALGORITHMS,
         audience=AUDIENCE,
         issuer=f"{settings.supabase_url}/auth/v1",
+        # Clocks differ a little: a token issued "now" by Supabase may look a fraction of a
+        # second in the future here, and would be rejected right after logging in.
+        leeway=CLOCK_SKEW_SECONDS,
     )
 
 

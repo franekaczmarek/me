@@ -26,6 +26,7 @@ def make_token(
     email: str = "user@example.com",
     expires_in: int = 3600,
     private_key: ec.EllipticCurvePrivateKey = _PRIVATE_KEY,
+    issued_in: int = 0,
 ) -> str:
     now = int(time.time())
     claims = {
@@ -33,7 +34,7 @@ def make_token(
         "email": email,
         "aud": "authenticated",
         "iss": f"{get_settings().supabase_url}/auth/v1",
-        "iat": now,
+        "iat": now + issued_in,
         "exp": now + expires_in,
     }
     return jwt.encode(claims, private_key, algorithm="ES256")
