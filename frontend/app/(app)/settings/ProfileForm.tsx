@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button, Field, Message } from "@/components/ui";
-import { profileApi } from "@/lib/timeline/api";
-import type { Profile } from "@/lib/timeline/types";
+import { profileApi, type Profile } from "@/lib/profile";
 
 /** Display name and birth date (the timeline opens on the user's life span). */
 export function ProfileForm() {

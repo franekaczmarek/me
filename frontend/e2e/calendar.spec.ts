@@ -168,7 +168,8 @@ test("calendar events show in the to-do list, and tasks can be dragged between c
     const to = (await target.boundingBox())!;
     await page.mouse.move(from.x + 10, from.y + from.height / 2);
     await page.mouse.down();
-    await page.mouse.move(to.x + to.width / 2, to.y + to.height - 12, { steps: 10 });
+    // Drop mid-cell: the bottom-left corner of the viewport holds Next's dev badge.
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
     await page.mouse.up();
 
     await expect

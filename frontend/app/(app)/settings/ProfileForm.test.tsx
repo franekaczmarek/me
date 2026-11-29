@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileForm } from "./ProfileForm";
 
 const profileApi = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }));
-vi.mock("@/lib/timeline/api", () => ({ profileApi }));
+vi.mock("@/lib/profile", () => ({ profileApi }));
 
 beforeEach(() => {
   profileApi.get.mockResolvedValue({ display_name: "Franek", birth_date: "1990-03-04" });

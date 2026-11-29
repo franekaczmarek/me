@@ -23,7 +23,7 @@ export default function SignupPage() {
     const { data, error } = await supabase.auth.signUp({
       email: String(form.get("email")),
       password,
-      options: { emailRedirectTo: `${window.location.origin}/timeline` },
+      options: { emailRedirectTo: `${window.location.origin}/` },
     });
     setPending(false);
     if (error) return setError(error.message);

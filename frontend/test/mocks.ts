@@ -9,7 +9,7 @@ export const routerMock = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
 
 export const navigationMock = {
   useRouter: () => routerMock,
-  usePathname: vi.fn(() => "/timeline"),
+  usePathname: vi.fn(() => "/life/timeline"),
   redirect: vi.fn(),
 };
 

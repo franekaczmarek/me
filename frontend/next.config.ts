@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
+import { LEGACY_REDIRECTS } from "./lib/apps";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Module URLs from before the apps (e.g. /todo) still work.
+  async redirects() {
+    return LEGACY_REDIRECTS.map((r) => ({ ...r, permanent: false }));
+  },
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {

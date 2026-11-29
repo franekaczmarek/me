@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { apiClient, logIn, PIXEL_PNG, requireTestUser } from "./helpers";
+import { apiClient, logIn, switchApp, PIXEL_PNG, requireTestUser } from "./helpers";
 
 // Timeline UI on the real stack. Data is seeded through the API and removed afterwards.
 test.beforeEach(() => requireTestUser());
 
 test("the timeline shows the user's events and their details", async ({ page, request }) => {
-  await logIn(page);
+  await logIn(page, "/life/timeline");
   const api = await apiClient(page, request);
   await api.patch("/profile", { birth_date: null });
   const tag = `e2e-${Date.now()}`;
@@ -33,7 +33,7 @@ test("the timeline shows the user's events and their details", async ({ page, re
     await page.getByRole("button", { name: "Save profile" }).click();
     await expect(page.getByText("Profile saved.")).toBeVisible();
 
-    await page.getByRole("link", { name: "Timeline" }).click();
+    await switchApp(page, "Life");
     const timeline = page.getByTestId("timeline");
     await expect(timeline.getByText(`${tag} school`)).toBeVisible();
     await expect(timeline.getByText(`${tag} born`)).toBeVisible();
@@ -56,7 +56,7 @@ test("the timeline shows the user's events and their details", async ({ page, re
 });
 
 test("a user adds, edits and deletes an event in the UI", async ({ page, request }) => {
-  await logIn(page);
+  await logIn(page, "/life/timeline");
   const api = await apiClient(page, request);
   const title = `e2e-${Date.now()} first job`;
 
@@ -98,7 +98,7 @@ test("a user adds, edits and deletes an event in the UI", async ({ page, request
 });
 
 test("double-clicking the timeline starts a new event on that day", async ({ page }) => {
-  await logIn(page);
+  await logIn(page, "/life/timeline");
   // An empty spot near the top-left corner of the timeline.
   await page.getByTestId("timeline").dblclick({ position: { x: 24, y: 16 } });
   const form = page.getByRole("complementary", { name: "New event" });
@@ -109,7 +109,7 @@ test("double-clicking the timeline starts a new event on that day", async ({ pag
 });
 
 test("a user manages categories and sees their colors on the timeline", async ({ page, request }) => {
-  await logIn(page);
+  await logIn(page, "/life/timeline");
   const api = await apiClient(page, request);
   const tag = `e2e-${Date.now()}`;
   const event = await (await api.post("/timeline/events", { title: `${tag} trip`, start: "2024-05-10" })).json();
@@ -153,7 +153,7 @@ test("a user manages categories and sees their colors on the timeline", async ({
 });
 
 test("a user adds a photo to an event, captions it and deletes it", async ({ page, request }) => {
-  await logIn(page);
+  await logIn(page, "/life/timeline");
   const api = await apiClient(page, request);
   const title = `e2e-${Date.now()} photo event`;
   const event = await (await api.post("/timeline/events", { title, start: "2024-05-10" })).json();

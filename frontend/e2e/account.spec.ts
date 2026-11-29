@@ -1,37 +1,65 @@
 import { expect, test } from "@playwright/test";
-import { logIn, requireTestUser, testUser } from "./helpers";
+import { LAUNCHER_URL, logIn, requireTestUser, switchApp, testUser } from "./helpers";
 
 // Flows for a logged-in user. Needs a confirmed test account in .env.e2e.
 test.beforeEach(() => requireTestUser());
 
-test("logs in and lands on the timeline with all module tabs", async ({ page }) => {
+test("logs in and lands on the launcher with a tile per app", async ({ page }) => {
   await logIn(page);
-  for (const tab of ["Timeline", "To-do", "Calendar"]) {
-    await expect(page.getByRole("link", { name: tab })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Tasks" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Life" })).toBeVisible();
+  for (const tab of ["Timeline", "To-do", "Calendar", "Mail"]) {
+    await expect(page.getByRole("link", { name: tab, exact: true })).toBeVisible();
   }
 });
 
-test("navigates between module tabs", async ({ page }) => {
+test("navigates between apps and their tabs", async ({ page }) => {
   await logIn(page);
-  await page.getByRole("link", { name: "To-do" }).click();
-  await expect(page).toHaveURL(/\/todo$/);
-  await page.getByRole("link", { name: "Calendar" }).click();
-  await expect(page).toHaveURL(/\/calendar$/);
-  await page.getByRole("link", { name: "Timeline" }).click();
-  await expect(page).toHaveURL(/\/timeline$/);
+  await page.getByRole("link", { name: "Open Tasks" }).click();
+  await expect(page).toHaveURL(/\/tasks\/todo$/);
+  const tabs = page.getByRole("navigation", { name: "Tasks tabs" });
+  await tabs.getByRole("link", { name: "Calendar" }).click();
+  await expect(page).toHaveURL(/\/tasks\/calendar$/);
+  await expect(tabs.getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: "Mail" }).click();
+  await expect(page).toHaveURL(/\/tasks\/mail$/);
+
+  await switchApp(page, "Life");
+  await expect(page).toHaveURL(/\/life\/timeline$/);
+  await expect(page.getByRole("navigation", { name: "Life tabs" }).getByRole("link", { name: "Timeline" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Switch app" })).toHaveText("Life");
+
+  await page.getByRole("link", { name: "Me home" }).click();
+  await expect(page).toHaveURL(LAUNCHER_URL);
+  await expect(page.getByRole("navigation", { name: /tabs$/ })).toHaveCount(0);
 });
 
 test("keeps the session after a reload", async ({ page }) => {
-  await logIn(page);
+  await logIn(page, "/tasks/calendar");
   await page.reload();
-  await expect(page).toHaveURL(/\/timeline$/);
+  await expect(page).toHaveURL(/\/tasks\/calendar$/);
   await expect(page.getByRole("button", { name: "Profile menu" })).toBeVisible();
 });
 
-test("is sent from /login to the app when already logged in", async ({ page }) => {
+test("is sent from /login to the launcher when already logged in", async ({ page }) => {
   await logIn(page);
   await page.goto("/login");
-  await expect(page).toHaveURL(/\/timeline$/);
+  await expect(page).toHaveURL(LAUNCHER_URL);
+});
+
+test("old module URLs open the module in its app", async ({ page }) => {
+  await logIn(page);
+  for (const [old, now] of [
+    ["/todo", /\/tasks\/todo$/],
+    ["/calendar", /\/tasks\/calendar$/],
+    ["/mail", /\/tasks\/mail$/],
+    ["/timeline", /\/life\/timeline$/],
+    ["/tasks", /\/tasks\/todo$/],
+    ["/life", /\/life\/timeline$/],
+  ] as const) {
+    await page.goto(old);
+    await expect(page).toHaveURL(now);
+  }
 });
 
 test("settings show the account and a backend that accepts the real token", async ({ page }) => {
@@ -49,6 +77,6 @@ test("logs out and protects pages again", async ({ page }) => {
   await page.getByRole("button", { name: "Profile menu" }).click();
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
-  await page.goto("/timeline");
+  await page.goto("/life/timeline");
   await expect(page).toHaveURL(/\/login$/);
 });

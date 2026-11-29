@@ -40,7 +40,7 @@ describe("AuthGate", () => {
   it("sends logged-in users away from login/signup pages", async () => {
     setSession(fakeSession());
     renderGate(false);
-    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith("/timeline"));
+    await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith("/"));
     expect(screen.queryByText("secret content")).not.toBeInTheDocument();
   });
 

@@ -41,7 +41,7 @@ export function AuthGate({
   const allowed = requireAuth ? !!session : !session;
 
   useEffect(() => {
-    if (!loading && !allowed) router.replace(requireAuth ? "/login" : "/timeline");
+    if (!loading && !allowed) router.replace(requireAuth ? "/login" : "/");
   }, [loading, allowed, requireAuth, router]);
 
   if (loading || !allowed) {

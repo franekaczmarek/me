@@ -6,18 +6,26 @@ import { AppNav } from "./AppNav";
 vi.mock("next/navigation", async () => (await import("@/test/mocks")).navigationMock);
 
 describe("AppNav", () => {
-  it("renders a tab for every module", () => {
+  it("shows only the tabs of the current app", () => {
+    navigationMock.usePathname.mockReturnValue("/tasks/todo");
     render(<AppNav />);
-    expect(screen.getByRole("link", { name: "Timeline" })).toHaveAttribute("href", "/timeline");
-    expect(screen.getByRole("link", { name: "To-do" })).toHaveAttribute("href", "/todo");
-    expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/calendar");
-    expect(screen.getByRole("link", { name: "Mail" })).toHaveAttribute("href", "/mail");
+    expect(screen.getByRole("navigation", { name: "Tasks tabs" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "To-do" })).toHaveAttribute("href", "/tasks/todo");
+    expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/tasks/calendar");
+    expect(screen.getByRole("link", { name: "Mail" })).toHaveAttribute("href", "/tasks/mail");
+    expect(screen.queryByRole("link", { name: "Timeline" })).not.toBeInTheDocument();
   });
 
-  it("highlights the tab of the current module, including nested paths", () => {
-    navigationMock.usePathname.mockReturnValue("/calendar/2026");
+  it("marks the current tab, including nested paths", () => {
+    navigationMock.usePathname.mockReturnValue("/tasks/calendar/2026");
     render(<AppNav />);
-    expect(screen.getByRole("link", { name: "Calendar" }).className).toContain("bg-zinc-900");
-    expect(screen.getByRole("link", { name: "Timeline" }).className).not.toContain("bg-zinc-900");
+    expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "To-do" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("renders nothing outside an app", () => {
+    navigationMock.usePathname.mockReturnValue("/settings");
+    const { container } = render(<AppNav />);
+    expect(container).toBeEmptyDOMElement();
   });
 });

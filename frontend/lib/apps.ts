@@ -1,0 +1,66 @@
+// The apps of the "Me" ecosystem: the launcher, the app switcher and each app's tabs read from here.
+// Add a new app (or a tab of an app) here.
+
+export type AppTab = { href: string; label: string };
+
+export type MeApp = {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  color: string;
+  /** Where the app opens: its first tab. */
+  href: string;
+  tabs: AppTab[];
+};
+
+/** Routes of the modules, for links between apps. */
+export const ROUTES = {
+  todo: "/tasks/todo",
+  calendar: "/tasks/calendar",
+  mail: "/tasks/mail",
+  timeline: "/life/timeline",
+} as const;
+
+export const APPS: MeApp[] = [
+  {
+    id: "tasks",
+    name: "Tasks",
+    description: "Your days, calendar and inbox in one plan.",
+    icon: "✅",
+    color: "#ff7a6b",
+    href: ROUTES.todo,
+    tabs: [
+      { href: ROUTES.todo, label: "To-do" },
+      { href: ROUTES.calendar, label: "Calendar" },
+      { href: ROUTES.mail, label: "Mail" },
+    ],
+  },
+  {
+    id: "life",
+    name: "Life",
+    description: "The story of your life on one timeline.",
+    icon: "🌿",
+    color: "#9b87f5",
+    href: ROUTES.timeline,
+    tabs: [{ href: ROUTES.timeline, label: "Timeline" }],
+  },
+];
+
+const within = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+
+/** The app a page belongs to (none for the launcher and settings). */
+export function appFor(pathname: string): MeApp | undefined {
+  return APPS.find((app) => within(pathname, `/${app.id}`));
+}
+
+/** Whether a tab is the current page (or a page inside it). */
+export function isActiveTab(pathname: string, tab: AppTab): boolean {
+  return within(pathname, tab.href);
+}
+
+/** Old module URLs (before apps) → their new place; used by next.config.ts. */
+export const LEGACY_REDIRECTS: { source: string; destination: string }[] = [
+  ...Object.entries(ROUTES).map(([module, destination]) => ({ source: `/${module}`, destination })),
+  ...APPS.map((app) => ({ source: `/${app.id}`, destination: app.href })),
+];

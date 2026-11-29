@@ -12,12 +12,23 @@ export function requireTestUser() {
   test.skip(!testUser.email || !testUser.password, "Set E2E_EMAIL and E2E_PASSWORD in frontend/.env.e2e");
 }
 
-export async function logIn(page: Page) {
+/** The launcher ("/"), where logging in lands. */
+export const LAUNCHER_URL = /^https?:\/\/[^/]+\/$/;
+
+/** Log in; lands on the launcher, then opens `path` when given. */
+export async function logIn(page: Page, path?: string) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(testUser.email);
   await page.getByLabel("Password").fill(testUser.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL(/\/timeline$/);
+  await expect(page).toHaveURL(LAUNCHER_URL);
+  if (path) await page.goto(path);
+}
+
+/** Jump to another app ("Tasks", "Life") through the app switcher in the header. */
+export async function switchApp(page: Page, name: string) {
+  await page.getByRole("button", { name: "Switch app" }).click();
+  await page.getByRole("link", { name: new RegExp(`^${name}\\b`) }).click();
 }
 
 /** Access token of the logged-in session (supabase-js keeps it in localStorage). */

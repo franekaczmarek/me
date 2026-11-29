@@ -4,7 +4,7 @@ import { API_URL } from "./helpers";
 // Flows that need no account.
 
 test.describe("logged-out user", () => {
-  for (const path of ["/", "/timeline", "/todo", "/calendar", "/settings"]) {
+  for (const path of ["/", "/life/timeline", "/tasks/todo", "/tasks/calendar", "/tasks/mail", "/todo", "/settings"]) {
     test(`is redirected from ${path} to /login`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(/\/login$/);
