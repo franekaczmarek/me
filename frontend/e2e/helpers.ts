@@ -7,6 +7,12 @@ export const testUser = {
   password: process.env.E2E_PASSWORD ?? "",
 };
 
+/** The second test account (household partner). */
+export const testUser2 = {
+  email: process.env.E2E_EMAIL_2 ?? "",
+  password: process.env.E2E_PASSWORD_2 ?? "",
+};
+
 /** Skip the current test file when no test account is configured in .env.e2e. */
 export function requireTestUser() {
   test.skip(!testUser.email || !testUser.password, "Set E2E_EMAIL and E2E_PASSWORD in frontend/.env.e2e");
@@ -16,13 +22,18 @@ export function requireTestUser() {
 export const LAUNCHER_URL = /^https?:\/\/[^/]+\/$/;
 
 /** Log in; lands on the launcher, then opens `path` when given. */
-export async function logIn(page: Page, path?: string) {
+export async function logIn(page: Page, path?: string, user = testUser) {
   await page.goto("/login");
-  await page.getByLabel("Email").fill(testUser.email);
-  await page.getByLabel("Password").fill(testUser.password);
-  await page.getByRole("button", { name: "Log in" }).click();
+  await fillLogin(page, user);
   await expect(page).toHaveURL(LAUNCHER_URL);
   if (path) await page.goto(path);
+}
+
+/** Fill in and send the login form already on screen. */
+export async function fillLogin(page: Page, user = testUser) {
+  await page.getByLabel("Email").fill(user.email);
+  await page.getByLabel("Password").fill(user.password);
+  await page.getByRole("button", { name: "Log in" }).click();
 }
 
 /** Jump to another app ("Tasks", "Life") through the app switcher in the header. */

@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useSearch } from "@/components/AuthProvider";
 import { Button, Field, Message } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
+  const search = useSearch(); // keeps ?next=… when switching between login and signup
   const [pending, setPending] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -34,7 +36,7 @@ export default function LoginPage() {
       </Button>
       <p className="text-center text-sm text-zinc-500">
         No account?{" "}
-        <Link href="/signup" className="font-medium text-zinc-900 underline dark:text-zinc-100">
+        <Link href={`/signup${search}`} className="font-medium text-zinc-900 underline dark:text-zinc-100">
           Sign up
         </Link>
       </p>

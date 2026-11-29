@@ -28,7 +28,8 @@ def _load_e2e_env() -> dict[str, str]:
             if "=" in line and not line.lstrip().startswith("#"):
                 key, value = line.split("=", 1)
                 values[key.strip()] = value.strip()
-    return {k: os.environ.get(k, values.get(k, "")) for k in ("E2E_EMAIL", "E2E_PASSWORD")}
+    keys = ("E2E_EMAIL", "E2E_PASSWORD", "E2E_EMAIL_2", "E2E_PASSWORD_2")
+    return {k: os.environ.get(k, values.get(k, "")) for k in keys}
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -50,25 +51,37 @@ class Supa:
         return self.http.request(method, f"/rest/v1/{table}", headers=headers, **kwargs)
 
 
+def _log_in(email: str, password: str) -> Supa:
+    settings = get_settings()
+    # Same CA bundle as the app (system certs may be missing).
+    verify = get_jwks_client().ssl_context
+    base = httpx.Client(base_url=settings.supabase_url, headers={"apikey": settings.supabase_anon_key}, verify=verify)
+    response = base.post("/auth/v1/token", params={"grant_type": "password"}, json={"email": email, "password": password})
+    response.raise_for_status()
+    session = response.json()
+    base.headers["Authorization"] = f"Bearer {session['access_token']}"
+    return Supa(http=base, user_id=session["user"]["id"], token=session["access_token"])
+
+
 @pytest.fixture(scope="session")
 def supa() -> Iterator[Supa]:
     creds = _load_e2e_env()
     if not creds["E2E_EMAIL"] or not creds["E2E_PASSWORD"]:
         pytest.skip("No E2E test account (frontend/.env.e2e)")
-    settings = get_settings()
-    # Same CA bundle as the app (system certs may be missing).
-    verify = get_jwks_client().ssl_context
-    base = httpx.Client(base_url=settings.supabase_url, headers={"apikey": settings.supabase_anon_key}, verify=verify)
-    response = base.post(
-        "/auth/v1/token",
-        params={"grant_type": "password"},
-        json={"email": creds["E2E_EMAIL"], "password": creds["E2E_PASSWORD"]},
-    )
-    response.raise_for_status()
-    session = response.json()
-    base.headers["Authorization"] = f"Bearer {session['access_token']}"
-    yield Supa(http=base, user_id=session["user"]["id"], token=session["access_token"])
-    base.close()
+    user = _log_in(creds["E2E_EMAIL"], creds["E2E_PASSWORD"])
+    yield user
+    user.http.close()
+
+
+@pytest.fixture(scope="session")
+def supa2() -> Iterator[Supa]:
+    """The second test account (household partner)."""
+    creds = _load_e2e_env()
+    if not creds["E2E_EMAIL_2"] or not creds["E2E_PASSWORD_2"]:
+        pytest.skip("No second test account (E2E_EMAIL_2 in frontend/.env.e2e)")
+    user = _log_in(creds["E2E_EMAIL_2"], creds["E2E_PASSWORD_2"])
+    yield user
+    user.http.close()
 
 
 @pytest.fixture
@@ -120,4 +133,11 @@ def fake_signing_key() -> None:
 def api(supa: Supa) -> Iterator[TestClient]:
     """The FastAPI app, called as the test account (real token, real database)."""
     with TestClient(app, headers={"Authorization": f"Bearer {supa.token}"}) as client:
+        yield client
+
+
+@pytest.fixture
+def api2(supa2: Supa) -> Iterator[TestClient]:
+    """The FastAPI app, called as the second test account."""
+    with TestClient(app, headers={"Authorization": f"Bearer {supa2.token}"}) as client:
         yield client

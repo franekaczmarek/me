@@ -5,6 +5,7 @@ Requests carry the user's access token, so Row Level Security and storage polici
 
 import contextvars
 import logging
+import re
 import ssl
 import time
 from collections.abc import Callable
@@ -133,6 +134,9 @@ def _to_http_error(response: httpx.Response) -> HTTPException:
     except ValueError:
         body = {}
     code = body.get("code") if isinstance(body, dict) else None
+    # Errors our own database functions raise on purpose: SQLSTATE "HH" + the HTTP status to return.
+    if isinstance(code, str) and re.fullmatch(r"HH[45]\d\d", code):
+        return HTTPException(int(code[2:]), body.get("message") or "Request failed")
     if code == "23505":
         return HTTPException(status.HTTP_409_CONFLICT, "Already exists")
     if code == "23503":

@@ -7,7 +7,10 @@ test.describe("logged-out user", () => {
   for (const path of ["/", "/life/timeline", "/tasks/todo", "/tasks/calendar", "/tasks/mail", "/todo", "/settings"]) {
     test(`is redirected from ${path} to /login`, async ({ page }) => {
       await page.goto(path);
-      await expect(page).toHaveURL(/\/login$/);
+      // Remembers the page to come back to (old URLs first redirect to their new place).
+      const next = path === "/todo" ? "/tasks/todo" : path;
+      const expected = next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`;
+      await expect(page).toHaveURL((url) => url.pathname + url.search === expected);
       await expect(page.getByRole("heading", { name: "Log in" })).toBeVisible();
     });
   }

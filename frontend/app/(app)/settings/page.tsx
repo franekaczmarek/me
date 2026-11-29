@@ -5,6 +5,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { Button, Field, Message } from "@/components/ui";
 import { api } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
+import { HouseholdCard } from "@/components/HouseholdCard";
 import { ProfileForm } from "./ProfileForm";
 
 export default function SettingsPage() {
@@ -51,6 +52,8 @@ export default function SettingsPage() {
       </section>
 
       <ProfileForm />
+
+      <HouseholdCard />
 
       <form onSubmit={onChangePassword} className="flex flex-col gap-4">
         <h2 className="font-semibold">Change password</h2>

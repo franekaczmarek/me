@@ -60,3 +60,21 @@ def test_parallel_runs_in_order_when_switched_off(monkeypatch: pytest.MonkeyPatc
     seen: list[str] = []
     supabase.parallel(lambda: seen.append("a"), lambda: seen.append("b"))
     assert seen == ["a", "b"]
+
+
+# --- error mapping ----------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    ("status", "body", "expected", "detail"),
+    [
+        (400, {"code": "HH404", "message": "This invite link is invalid, used or expired"}, 404, "This invite link is invalid, used or expired"),
+        (400, {"code": "HH409", "message": "You are already in a household"}, 409, "You are already in a household"),
+        (400, {"code": "HH403"}, 403, "Request failed"),
+        (409, {"code": "23505", "message": "dup"}, 409, "Already exists"),
+        (400, {"code": "HHX99", "message": "odd"}, 502, "Database error"),
+        (500, {"code": "HH999", "message": "odd"}, 502, "Database error"),
+    ],
+)
+def test_database_errors_become_http_errors(status: int, body: dict, expected: int, detail: str) -> None:
+    error = supabase._to_http_error(httpx.Response(status, json=body))
+    assert (error.status_code, error.detail) == (expected, detail)

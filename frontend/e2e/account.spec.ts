@@ -78,5 +78,5 @@ test("logs out and protects pages again", async ({ page }) => {
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/life/timeline");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Flife%2Ftimeline$/);
 });

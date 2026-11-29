@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { nextPath, useSearch } from "@/components/AuthProvider";
 import { Button, Field, Message } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 
 export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
+  const search = useSearch(); // keeps ?next=… when switching between login and signup
   const [info, setInfo] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -23,7 +25,7 @@ export default function SignupPage() {
     const { data, error } = await supabase.auth.signUp({
       email: String(form.get("email")),
       password,
-      options: { emailRedirectTo: `${window.location.origin}/` },
+      options: { emailRedirectTo: `${window.location.origin}${nextPath(window.location.search)}` },
     });
     setPending(false);
     if (error) return setError(error.message);
@@ -44,7 +46,7 @@ export default function SignupPage() {
       </Button>
       <p className="text-center text-sm text-zinc-500">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-zinc-900 underline dark:text-zinc-100">
+        <Link href={`/login${search}`} className="font-medium text-zinc-900 underline dark:text-zinc-100">
           Log in
         </Link>
       </p>

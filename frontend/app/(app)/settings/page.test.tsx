@@ -8,6 +8,8 @@ import SettingsPage from "./page";
 const apiMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 vi.mock("@/lib/supabase", async () => ({ supabase: (await import("@/test/mocks")).supabaseMock }));
+// The household card has its own tests.
+vi.mock("@/components/HouseholdCard", () => ({ HouseholdCard: () => <section aria-label="Household" /> }));
 
 function renderPage() {
   render(
@@ -29,6 +31,11 @@ beforeEach(() => {
 });
 
 describe("SettingsPage", () => {
+  it("includes the household card", async () => {
+    renderPage();
+    expect(await screen.findByRole("region", { name: "Household" })).toBeInTheDocument();
+  });
+
   it("shows the account email", async () => {
     renderPage();
     expect(await screen.findByText("me@example.com")).toBeInTheDocument();
