@@ -1,0 +1,93 @@
+// Budget data as the backend returns it. Money is a decimal string ("-54.20"); dates are "YYYY-MM-DD".
+
+export type Ledger = {
+  id: string;
+  name: string;
+  currency: string;
+  household_id: string | null;
+  owner_id: string;
+  shared: boolean;
+};
+
+export type AccountKind = "checking" | "savings" | "cash" | "card" | "other";
+
+export type Account = {
+  id: string;
+  ledger_id: string;
+  name: string;
+  kind: AccountKind;
+  currency: string;
+  opening_balance: string;
+  owner_id: string | null;
+  archived: boolean;
+  position: number;
+  balance: string;
+};
+
+export type AccountInput = Pick<Account, "name" | "kind" | "opening_balance"> &
+  Partial<Pick<Account, "currency" | "owner_id" | "archived" | "position">>;
+
+export type CategoryKind = "expense" | "income";
+
+export type Category = {
+  id: string;
+  ledger_id: string;
+  parent_id: string | null;
+  name: string;
+  kind: CategoryKind;
+  color: string;
+  archived: boolean;
+  position: number;
+};
+
+export type CategoryInput = Pick<Category, "name" | "kind" | "color"> & { parent_id?: string | null };
+
+export type Split = { id?: string; category_id: string | null; amount: string; note: string };
+
+export type TransactionStatus = "actual" | "planned";
+
+export type Transaction = {
+  id: string;
+  ledger_id: string;
+  account_id: string;
+  date: string;
+  amount: string;
+  description: string;
+  payee: string;
+  category_id: string | null;
+  paid_by: string | null;
+  status: TransactionStatus;
+  notes: string;
+  transfer_id: string | null;
+  created_by: string | null;
+  created_at: string;
+  splits: Split[];
+};
+
+export type TransactionInput = {
+  account_id: string;
+  date: string;
+  amount: string;
+  description: string;
+  payee: string;
+  category_id: string | null;
+  paid_by: string | null;
+  status: TransactionStatus;
+  notes: string;
+  splits: Omit<Split, "id">[];
+};
+
+export type TransactionPage = { items: Transaction[]; next: string | null };
+
+export type TransferInput = {
+  from_account_id: string;
+  to_account_id: string;
+  date: string;
+  amount: string;
+  description: string;
+  status?: TransactionStatus;
+};
+
+export type Transfer = { transfer_id: string; outgoing: Transaction; incoming: Transaction };
+
+export type TransactionFilters = { account_id?: string; category_id?: string; q?: string; start?: string; end?: string };

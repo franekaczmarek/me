@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { APPS, LEGACY_REDIRECTS, ROUTES, appFor, isActiveTab } from "./apps";
 
 describe("apps registry", () => {
-  it("has Tasks and Life, each opening on its first tab inside its own folder", () => {
-    expect(APPS.map((a) => a.id)).toEqual(["tasks", "life"]);
+  it("has Tasks, Life and Budget, each opening on its first tab inside its own folder", () => {
+    expect(APPS.map((a) => a.id)).toEqual(["tasks", "life", "budget"]);
     for (const app of APPS) {
       expect(app.href).toBe(app.tabs[0].href);
       for (const tab of app.tabs) expect(tab.href.startsWith(`/${app.id}/`)).toBe(true);
@@ -36,6 +36,7 @@ describe("apps registry", () => {
       "/timeline": "/life/timeline",
       "/tasks": "/tasks/todo",
       "/life": "/life/timeline",
+      "/budget": "/budget/transactions",
     });
   });
 });

@@ -20,6 +20,9 @@ export const ROUTES = {
   calendar: "/tasks/calendar",
   mail: "/tasks/mail",
   timeline: "/life/timeline",
+  transactions: "/budget/transactions",
+  accounts: "/budget/accounts",
+  categories: "/budget/categories",
 } as const;
 
 export const APPS: MeApp[] = [
@@ -45,6 +48,19 @@ export const APPS: MeApp[] = [
     href: ROUTES.timeline,
     tabs: [{ href: ROUTES.timeline, label: "Timeline" }],
   },
+  {
+    id: "budget",
+    name: "Budget",
+    description: "Where your money comes from and goes.",
+    icon: "💰",
+    color: "#f2c14e",
+    href: ROUTES.transactions,
+    tabs: [
+      { href: ROUTES.transactions, label: "Transactions" },
+      { href: ROUTES.accounts, label: "Accounts" },
+      { href: ROUTES.categories, label: "Categories" },
+    ],
+  },
 ];
 
 const within = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -60,7 +76,9 @@ export function isActiveTab(pathname: string, tab: AppTab): boolean {
 }
 
 /** Old module URLs (before apps) → their new place; used by next.config.ts. */
+const LEGACY_MODULES = ["todo", "calendar", "mail", "timeline"] as const;
+
 export const LEGACY_REDIRECTS: { source: string; destination: string }[] = [
-  ...Object.entries(ROUTES).map(([module, destination]) => ({ source: `/${module}`, destination })),
+  ...LEGACY_MODULES.map((module) => ({ source: `/${module}`, destination: ROUTES[module] })),
   ...APPS.map((app) => ({ source: `/${app.id}`, destination: app.href })),
 ];

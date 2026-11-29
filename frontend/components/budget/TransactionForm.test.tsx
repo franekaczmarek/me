@@ -1,0 +1,98 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { accounts, categories, ledger, transaction } from "./fixtures";
+import { TransactionForm } from "./TransactionForm";
+
+function setup(props: Partial<React.ComponentProps<typeof TransactionForm>> = {}) {
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(
+    <TransactionForm ledger={ledger} accounts={accounts} categories={categories} people={[]} defaultDate="2026-03-04" onSave={onSave} onCancel={vi.fn()} {...props} />,
+  );
+  return onSave;
+}
+const save = (name = "Add transaction") => userEvent.click(screen.getByRole("button", { name }));
+
+describe("TransactionForm", () => {
+  it("saves an expense as a negative amount with its category", async () => {
+    const onSave = setup();
+    await userEvent.type(screen.getByLabelText("Amount (PLN)"), "54,2");
+    await userEvent.type(screen.getByLabelText("Description"), "Shopping");
+    await userEvent.selectOptions(screen.getByLabelText("Category"), "Groceries");
+    await save();
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: "-54.20", account_id: "a1", category_id: "groc", description: "Shopping", status: "actual", splits: [] }),
+    );
+  });
+
+  it("saves income as positive and offers only income categories", async () => {
+    const onSave = setup();
+    await userEvent.click(screen.getByRole("button", { name: "income" }));
+    expect(screen.queryByRole("option", { name: "Groceries" })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Amount (PLN)"), "8450");
+    await userEvent.selectOptions(screen.getByLabelText("Category"), "Salary");
+    await save();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ amount: "8450.00", category_id: "salary" }));
+  });
+
+  it("checks the amount", async () => {
+    const onSave = setup();
+    await userEvent.type(screen.getByLabelText("Amount (PLN)"), "12.345");
+    await save();
+    expect(screen.getByText("Enter an amount, e.g. 54,20.")).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("splits an amount and only saves when the parts add up", async () => {
+    const onSave = setup();
+    await userEvent.type(screen.getByLabelText("Amount (PLN)"), "100");
+    await userEvent.click(screen.getByRole("button", { name: "Split" }));
+    await userEvent.selectOptions(screen.getByLabelText("Part 1 category"), "Groceries");
+    await userEvent.clear(screen.getByLabelText("Part 1 amount"));
+    await userEvent.type(screen.getByLabelText("Part 1 amount"), "70");
+    await userEvent.type(screen.getByLabelText("Part 2 amount"), "20");
+    expect(screen.getByText("10,00 zł left")).toBeInTheDocument();
+    await save();
+    expect(onSave).not.toHaveBeenCalled();
+    await userEvent.clear(screen.getByLabelText("Part 2 amount"));
+    await userEvent.type(screen.getByLabelText("Part 2 amount"), "30");
+    await userEvent.selectOptions(screen.getByLabelText("Part 2 category"), "Home");
+    expect(screen.getByText("Adds up ✓")).toBeInTheDocument();
+    await save();
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: "-100.00",
+        category_id: null,
+        splits: [
+          { category_id: "groc", amount: "-70.00", note: "" },
+          { category_id: "home", amount: "-30.00", note: "" },
+        ],
+      }),
+    );
+  });
+
+  it("edits an existing transaction", async () => {
+    const onSave = setup({ transaction: transaction("t1", { amount: "-12.50", category_id: "home", status: "planned" }) });
+    expect(screen.getByLabelText("Amount (PLN)")).toHaveValue("12,50");
+    expect(screen.getByRole("checkbox", { name: /Planned/ })).toBeChecked();
+    await save("Save changes");
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ amount: "-12.50", category_id: "home", status: "planned" }));
+  });
+
+  it("deletes only after confirming", async () => {
+    const onDelete = vi.fn().mockResolvedValue(undefined);
+    setup({ transaction: transaction("t1"), onDelete });
+    await userEvent.click(screen.getByRole("button", { name: "Delete…" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(onDelete).toHaveBeenCalled();
+  });
+
+  it("asks who paid only when several people share the budget", () => {
+    const people = [
+      { user_id: "me", role: "owner" as const, color: "#ff7a6b", joined_at: "", name: "Franek", email: null, is_me: true },
+      { user_id: "j", role: "member" as const, color: "#56a8f5", joined_at: "", name: "Julia", email: null, is_me: false },
+    ];
+    setup({ people });
+    expect(screen.getByRole("option", { name: "Julia" })).toBeInTheDocument();
+  });
+});

@@ -4,7 +4,7 @@ import nextTs from "eslint-config-next/typescript";
 
 // Each app keeps its code in components/<app>, lib/<app> and app/(app)/<app>. An app must not
 // import another app's code; shared code lives in components/*.tsx and lib/*.ts.
-const APPS = ["tasks", "life"];
+const APPS = ["tasks", "life", "budget"];
 
 const appBoundaries = APPS.map((app) => ({
   files: [`components/${app}/**`, `lib/${app}/**`, `app/(app)/${app}/**`],
