@@ -46,6 +46,10 @@ export type Split = { id?: string; category_id: string | null; amount: string; n
 
 export type TransactionStatus = "actual" | "planned";
 
+/** Shared budgets: whose share a transaction is. */
+export type ShareMode = "equal" | "payer" | "custom";
+export type Share = { user_id: string; amount: string };
+
 export type Transaction = {
   id: string;
   ledger_id: string;
@@ -62,6 +66,8 @@ export type Transaction = {
   created_by: string | null;
   created_at: string;
   splits: Split[];
+  share_mode?: ShareMode;
+  shares?: Share[];
 };
 
 export type TransactionInput = {
@@ -75,6 +81,8 @@ export type TransactionInput = {
   status: TransactionStatus;
   notes: string;
   splits: Omit<Split, "id">[];
+  share_mode?: ShareMode;
+  shares?: Share[];
 };
 
 export type TransactionPage = { items: Transaction[]; next: string | null };
@@ -156,3 +164,10 @@ export type MonthSummary = {
 };
 
 export type TrendPoint = { month: string; income: string; spending: string };
+
+export type BalancePerson = { user_id: string; name: string; color: string; is_me: boolean; net: string };
+export type Debt = { from_user_id: string; from_name: string; to_user_id: string; to_name: string; amount: string };
+export type Balances = { people: BalancePerson[]; debts: Debt[] };
+
+export type SettlementInput = { from_user_id: string; to_user_id: string; amount: string; date: string; note?: string };
+export type Settlement = SettlementInput & { id: string; ledger_id: string; note: string; created_at: string };

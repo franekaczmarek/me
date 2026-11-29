@@ -22,7 +22,8 @@ CATEGORY_COLUMNS = "id,ledger_id,parent_id,name,kind,color,archived,position"
 SPLIT_COLUMNS = "id,category_id,amount,note,position"
 TRANSACTION_COLUMNS = (
     "id,ledger_id,account_id,date,amount,description,payee,category_id,paid_by,status,notes,transfer_id,"
-    f"created_by,created_at,splits:budget_transaction_splits({SPLIT_COLUMNS})"
+    f"created_by,created_at,share_mode,splits:budget_transaction_splits({SPLIT_COLUMNS}),"
+    "shares:budget_transaction_shares(user_id,amount)"
 )
 
 
@@ -153,6 +154,15 @@ class Split(SplitIn):
     position: int
 
 
+ShareMode = Literal["equal", "payer", "custom"]
+
+
+class ShareIn(BaseModel):
+    user_id: UUID
+    #: Same sign as the transaction.
+    amount: Money
+
+
 class TransactionIn(BaseModel):
     """A whole transaction. Negative amount = money out. With splits, category_id stays empty."""
 
@@ -166,11 +176,25 @@ class TransactionIn(BaseModel):
     status: Status = "actual"
     notes: Annotated[str, StringConstraints(max_length=2000)] = ""
     splits: Annotated[list[SplitIn], Field(max_length=30)] = []
+    #: Shared budgets: split equally among the members, the payer's alone, or `shares`.
+    share_mode: ShareMode = "equal"
+    shares: Annotated[list[ShareIn], Field(max_length=20)] = []
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         if self.amount == 0:
             raise ValueError("The amount can't be zero")
+        if self.share_mode == "custom":
+            if not self.shares:
+                raise ValueError("Say how much is whose")
+            if len({s.user_id for s in self.shares}) != len(self.shares):
+                raise ValueError("One share per person")
+            if any(s.amount != 0 and (s.amount > 0) != (self.amount > 0) for s in self.shares):
+                raise ValueError("Every share must go the same way as the whole amount")
+            if sum(s.amount for s in self.shares) != self.amount:
+                raise ValueError("The shares must add up to the amount")
+        elif self.shares:
+            raise ValueError("Shares are only for a custom split")
         if self.splits:
             if len(self.splits) < 2:
                 raise ValueError("A split needs at least two parts")
@@ -184,7 +208,7 @@ class TransactionIn(BaseModel):
 
     def db_row(self, ledger_id: UUID | str) -> dict[str, Any]:
         """The transaction's own columns (splits are stored separately)."""
-        return {k: v for k, v in row(self, ledger_id=str(ledger_id)).items() if k != "splits"}
+        return {k: v for k, v in row(self, ledger_id=str(ledger_id)).items() if k not in ("splits", "shares")}
 
 
 class Transaction(BaseModel):
@@ -203,6 +227,8 @@ class Transaction(BaseModel):
     created_by: UUID | None
     created_at: datetime
     splits: list[Split] = []
+    share_mode: ShareMode = "equal"
+    shares: list[ShareIn] = []
 
 
 class TransactionPage(BaseModel):

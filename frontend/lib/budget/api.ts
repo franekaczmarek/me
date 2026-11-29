@@ -4,6 +4,7 @@ import { isoDay } from "@/lib/dates";
 import type {
   Account,
   AccountInput,
+  Balances,
   Category,
   CategoryInput,
   Ledger,
@@ -11,6 +12,8 @@ import type {
   Occurrence,
   Recurring,
   RecurringInput,
+  Settlement,
+  SettlementInput,
   Transaction,
   TransactionFilters,
   TransactionInput,
@@ -84,6 +87,11 @@ export const budgetApi = {
     api<MonthSummary>(`/budget/ledgers/${ledgerId}/months/${month}/plan/${categoryId}`, json("PUT", { amount })),
   copyPreviousPlan: (ledgerId: string, month: string) =>
     api<MonthSummary>(`/budget/ledgers/${ledgerId}/months/${month}/copy-previous`, json("POST")),
+  balances: (ledgerId: string) => api<Balances>(`/budget/ledgers/${ledgerId}/balances`),
+  settlements: (ledgerId: string) => api<Settlement[]>(`/budget/ledgers/${ledgerId}/settlements`),
+  settle: (ledgerId: string, input: SettlementInput) =>
+    api<Settlement>(`/budget/ledgers/${ledgerId}/settlements`, json("POST", input)),
+  deleteSettlement: (id: string) => api<void>(`/budget/settlements/${id}`, json("DELETE")),
   trend: (ledgerId: string, end: string, months = 12) =>
     api<TrendPoint[]>(`/budget/ledgers/${ledgerId}/trend${query({ end, months })}`),
 };

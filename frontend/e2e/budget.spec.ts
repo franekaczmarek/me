@@ -67,7 +67,7 @@ test("a user tracks spending, splits a receipt and moves money to savings", asyn
     await panel.getByLabel("Amount (PLN)").fill("100");
     await panel.getByLabel("Description").fill(`${tag} ikea`);
     await panel.getByLabel("Account").selectOption(`${tag} current`);
-    await panel.getByRole("button", { name: "Split" }).click();
+    await panel.getByRole("button", { name: "Several categories" }).click();
     await panel.getByLabel("Part 1 category").selectOption("Furnishings");
     await panel.getByLabel("Part 1 amount").fill("70");
     await panel.getByLabel("Part 2 category").selectOption("Groceries");

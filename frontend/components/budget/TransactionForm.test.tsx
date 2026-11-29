@@ -46,7 +46,7 @@ describe("TransactionForm", () => {
   it("splits an amount and only saves when the parts add up", async () => {
     const onSave = setup();
     await userEvent.type(screen.getByLabelText("Amount (PLN)"), "100");
-    await userEvent.click(screen.getByRole("button", { name: "Split" }));
+    await userEvent.click(screen.getByRole("button", { name: "Several categories" }));
     await userEvent.selectOptions(screen.getByLabelText("Part 1 category"), "Groceries");
     await userEvent.clear(screen.getByLabelText("Part 1 amount"));
     await userEvent.type(screen.getByLabelText("Part 1 amount"), "70");
@@ -94,5 +94,41 @@ describe("TransactionForm", () => {
     ];
     setup({ people });
     expect(screen.getByRole("option", { name: "Julia" })).toBeInTheDocument();
+  });
+
+  it("in a shared budget asks whose it is once someone paid personally, and sends custom shares", async () => {
+    const people = [
+      { user_id: "me", role: "owner" as const, color: "#ff7a6b", joined_at: "", name: "Franek", email: null, is_me: true },
+      { user_id: "j", role: "member" as const, color: "#56a8f5", joined_at: "", name: "Julia", email: null, is_me: false },
+    ];
+    const onSave = setup({ people });
+    await userEvent.type(screen.getByLabelText("Amount (PLN)"), "90");
+    expect(screen.queryByRole("group", { name: "Whose is it" })).not.toBeInTheDocument(); // joint money: nobody owes anybody
+    await userEvent.selectOptions(screen.getByLabelText("Paid by"), "j");
+    await userEvent.click(screen.getByRole("button", { name: "Custom" }));
+    await userEvent.type(screen.getByLabelText("Share of Franek"), "60");
+    await userEvent.type(screen.getByLabelText("Share of Julia"), "20");
+    await save();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText("The shares must add up to the amount.")).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Share of Julia"));
+    await userEvent.type(screen.getByLabelText("Share of Julia"), "30");
+    await save();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      amount: "-90.00", paid_by: "j", share_mode: "custom",
+      shares: [{ user_id: "me", amount: "-60.00" }, { user_id: "j", amount: "-30.00" }],
+    }));
+  });
+
+  it("sends an equal split with no shares by default", async () => {
+    const people = [
+      { user_id: "me", role: "owner" as const, color: "#ff7a6b", joined_at: "", name: "Franek", email: null, is_me: true },
+      { user_id: "j", role: "member" as const, color: "#56a8f5", joined_at: "", name: "Julia", email: null, is_me: false },
+    ];
+    const onSave = setup({ people });
+    await userEvent.type(screen.getByLabelText("Amount (PLN)"), "10");
+    await userEvent.selectOptions(screen.getByLabelText("Paid by"), "me");
+    await save();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ paid_by: "me", share_mode: "equal", shares: [] }));
   });
 });

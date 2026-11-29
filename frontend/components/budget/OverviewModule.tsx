@@ -11,6 +11,7 @@ import type { Account, Ledger, MonthSummary, Occurrence, TrendPoint } from "@/li
 import { isoDay } from "@/lib/dates";
 import { MonthPicker } from "./MonthPicker";
 import { PlanBar } from "./PlanModule";
+import { SettleUpCard } from "./SettleUpCard";
 import { TrendChart } from "./TrendChart";
 import { card, errorBox, incomeText, secondary } from "./ui";
 
@@ -123,6 +124,7 @@ export function OverviewModule({ ledger }: { ledger: Ledger }) {
           <TrendChart points={data.trend} currency={cur} />
         </section>
         <div className="flex w-full flex-col gap-4 lg:w-96">
+          {ledger.shared && <SettleUpCard ledger={ledger} />}
           <section aria-label="Due soon" className={`${card} p-5`}>
             <header className="mb-2 flex items-baseline justify-between">
               <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Due soon</h2>

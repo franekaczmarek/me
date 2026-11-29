@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { categoryTree } from "@/lib/budget/categories";
 import { formatMoney, fromCents, toCents } from "@/lib/budget/money";
-import type { Account, Category, Ledger, Transaction, TransactionInput, TransactionStatus } from "@/lib/budget/types";
+import type { Account, Category, Ledger, ShareMode, Transaction, TransactionInput, TransactionStatus } from "@/lib/budget/types";
 import type { Member } from "@/lib/households";
 import { errorBox, input, label, primary, textButton } from "./ui";
 
@@ -83,6 +83,10 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [shareMode, setShareMode] = useState<ShareMode>(t?.share_mode ?? "equal");
+  const [shares, setShares] = useState<Record<string, string>>(
+    Object.fromEntries((t?.shares ?? []).map((s) => [s.user_id, abs(s.amount).replace(".", ",")])),
+  );
 
   const totalCents = toCents(amount);
   const splitCents = splits.map((s) => toCents(s.amount));
@@ -90,6 +94,13 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
     ? totalCents - splitCents.reduce<number>((sum, c) => sum + (c ?? 0), 0)
     : null;
   const signed = (cents: number) => fromCents(kind === "expense" ? -cents : cents);
+  const shareCents = people.map((m) => toCents(shares[m.user_id] || "0"));
+  const shareLeft =
+    totalCents !== null && shareCents.every((c) => c !== null)
+      ? totalCents - shareCents.reduce<number>((sum, c) => sum + (c ?? 0), 0)
+      : null;
+  // Whose share it is matters only when someone paid personally.
+  const splitsPeople = people.length > 1 && !!paidBy;
 
   async function run(action: () => Promise<void>) {
     setError(null);
@@ -111,6 +122,7 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
       if (splitCents.some((c) => c === null || c <= 0)) return setError("Give every part a positive amount.");
       if (remaining !== 0) return setError("The parts must add up to the amount.");
     }
+    if (splitsPeople && shareMode === "custom" && shareLeft !== 0) return setError("The shares must add up to the amount.");
     run(() =>
       onSave({
         account_id: accountId,
@@ -123,6 +135,15 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
         status,
         notes,
         splits: splits.map((s, i) => ({ category_id: s.category_id || null, amount: signed(splitCents[i]!), note: s.note.trim() })),
+        ...(people.length > 1
+          ? {
+              share_mode: splitsPeople ? shareMode : "equal",
+              shares:
+                splitsPeople && shareMode === "custom"
+                  ? people.map((m, i) => ({ user_id: m.user_id, amount: signed(shareCents[i] ?? 0) })).filter((s) => toCents(s.amount) !== 0)
+                  : [],
+            }
+          : {}),
       }),
     );
   }
@@ -197,7 +218,7 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
               ])
             }
           >
-            Split
+            Several categories
           </button>
         </div>
       ) : (
@@ -241,7 +262,7 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
         <label className={label}>
           Paid by
           <select className={input} value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-            <option value="">Not set</option>
+            <option value="">Joint money (nobody personally)</option>
             {people.map((m) => (
               <option key={m.user_id} value={m.user_id}>
                 {m.is_me ? `Me (${m.name})` : m.name}
@@ -249,6 +270,52 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
             ))}
           </select>
         </label>
+      )}
+      {splitsPeople && (
+        <fieldset className="flex flex-col gap-2 text-sm">
+          <legend className={`${label} mb-1`}>Whose is it</legend>
+          <div role="group" aria-label="Whose is it" className="flex rounded-full bg-stone-100 p-0.5 dark:bg-zinc-800">
+            {(
+              [
+                ["equal", "Split equally"],
+                ["payer", "Only the payer's"],
+                ["custom", "Custom"],
+              ] as const
+            ).map(([mode, text]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={shareMode === mode}
+                onClick={() => setShareMode(mode)}
+                className="flex-1 rounded-full px-2 py-1 text-xs font-medium text-stone-500 aria-pressed:bg-white aria-pressed:text-stone-800 aria-pressed:shadow-sm dark:text-zinc-400 dark:aria-pressed:bg-zinc-900 dark:aria-pressed:text-zinc-100"
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+          {shareMode === "custom" && (
+            <div className="flex flex-col gap-2 rounded-2xl bg-stone-50 p-3 dark:bg-zinc-800/60">
+              {people.map((m) => (
+                <label key={m.user_id} className="flex items-center justify-between gap-3 text-sm">
+                  <span>{m.is_me ? `Me (${m.name})` : m.name}</span>
+                  <span className="w-28 shrink-0">
+                    <input
+                      aria-label={`Share of ${m.name}`}
+                      inputMode="decimal"
+                      className={`${input} tabular-nums`}
+                      placeholder="0,00"
+                      value={shares[m.user_id] ?? ""}
+                      onChange={(e) => setShares((all) => ({ ...all, [m.user_id]: e.target.value }))}
+                    />
+                  </span>
+                </label>
+              ))}
+              <p className={`text-xs ${shareLeft === 0 ? "text-stone-500" : "text-[#c2412f] dark:text-[#ffb3a8]"}`}>
+                {shareLeft === null ? "Check the amounts" : shareLeft === 0 ? "Adds up ✓" : `${formatMoney(fromCents(shareLeft), ledger.currency)} left`}
+              </p>
+            </div>
+          )}
+        </fieldset>
       )}
       <label className="flex items-center gap-2 text-sm text-stone-700 dark:text-zinc-300">
         <input type="checkbox" checked={status === "planned"} onChange={(e) => setStatus(e.target.checked ? "planned" : "actual")} />

@@ -12,7 +12,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
-from app.apps.budget.router import ACCOUNTS, CATEGORIES, TRANSACTIONS, check_person, read_ledger
+from app.apps.budget.router import ACCOUNTS, CATEGORIES, TRANSACTIONS, people_of, read_ledger
 from app.apps.budget.schemas import (
     TRANSACTION_COLUMNS,
     Ledger,
@@ -28,6 +28,7 @@ from app.core.supabase import Supabase, SupabaseDep, one_or_404, parallel
 router = APIRouter(prefix="/budget", tags=["budget"])
 
 SPLITS = "budget_transaction_splits"
+SHARES = "budget_transaction_shares"
 PAGE = 50
 CURSOR = re.compile(r"^(\d{4}-\d{2}-\d{2})_([0-9a-f-]{36})$")
 
@@ -105,7 +106,13 @@ def check_references(db: Supabase, ledger: Ledger, body: TransactionIn) -> None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose an account of this budget")
     if len(categories) != len(category_ids):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose categories of this budget")
-    check_person(db, ledger, body.paid_by, "Who paid")
+    if body.paid_by is None and not body.shares:
+        return
+    people = people_of(db, ledger)
+    if body.paid_by is not None and str(body.paid_by) not in people:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Who paid must be someone who uses this budget")
+    if any(str(s.user_id) not in people for s in body.shares):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Shares are for people who use this budget")
 
 
 def save_splits(db: Supabase, ledger_id: UUID | str, transaction_id: UUID | str, body: TransactionIn) -> None:
@@ -117,6 +124,16 @@ def save_splits(db: Supabase, ledger_id: UUID | str, transaction_id: UUID | str,
                 row(s, ledger_id=str(ledger_id), transaction_id=str(transaction_id), position=i)
                 for i, s in enumerate(body.splits)
             ],
+            prefer="return=minimal",
+        )
+
+
+def save_shares(db: Supabase, ledger_id: UUID | str, transaction_id: UUID | str, body: TransactionIn) -> None:
+    if body.share_mode == "custom" and body.shares:
+        db.rest(
+            "POST",
+            SHARES,
+            json=[row(s, ledger_id=str(ledger_id), transaction_id=str(transaction_id)) for s in body.shares],
             prefer="return=minimal",
         )
 
@@ -133,6 +150,7 @@ def create_transaction(ledger_id: UUID, body: TransactionIn, db: SupabaseDep) ->
     created = db.rest("POST", TRANSACTIONS, params={"select": "id"}, json=body.db_row(ledger_id))[0]
     try:
         save_splits(db, ledger_id, created["id"], body)
+        save_shares(db, ledger_id, created["id"], body)
     except HTTPException:
         # Don't leave a split transaction without its parts.
         db.rest("DELETE", TRANSACTIONS, params={"id": f"eq.{created['id']}"}, prefer="return=minimal")
@@ -148,8 +166,12 @@ def replace_transaction(transaction_id: UUID, body: TransactionIn, db: SupabaseD
     ledger = read_ledger(db, current.ledger_id)
     check_references(db, ledger, body)
     db.rest("PATCH", TRANSACTIONS, params={"id": f"eq.{transaction_id}"}, json=body.db_row(current.ledger_id), prefer="return=minimal")
-    db.rest("DELETE", SPLITS, params={"transaction_id": f"eq.{transaction_id}"}, prefer="return=minimal")
+    parallel(
+        lambda: db.rest("DELETE", SPLITS, params={"transaction_id": f"eq.{transaction_id}"}, prefer="return=minimal"),
+        lambda: db.rest("DELETE", SHARES, params={"transaction_id": f"eq.{transaction_id}"}, prefer="return=minimal"),
+    )
     save_splits(db, current.ledger_id, transaction_id, body)
+    save_shares(db, current.ledger_id, transaction_id, body)
     return read_transaction(db, transaction_id)
 
 
