@@ -7,6 +7,7 @@ import type {
   Category,
   CategoryInput,
   Ledger,
+  MonthSummary,
   Occurrence,
   Recurring,
   RecurringInput,
@@ -14,6 +15,7 @@ import type {
   TransactionFilters,
   TransactionInput,
   TransactionPage,
+  TrendPoint,
   Transfer,
   TransferInput,
 } from "./types";
@@ -76,6 +78,14 @@ export const budgetApi = {
   skip: (id: string) => api<Occurrence>(`/budget/occurrences/${id}/skip`, json("POST")),
   reopenOccurrence: (id: string) =>
     api<Occurrence>(`/budget/occurrences/${id}/reopen${query({ today: today() })}`, json("POST")),
+
+  month: (ledgerId: string, month: string) => api<MonthSummary>(`/budget/ledgers/${ledgerId}/months/${month}`),
+  setPlan: (ledgerId: string, month: string, categoryId: string, amount: string | null) =>
+    api<MonthSummary>(`/budget/ledgers/${ledgerId}/months/${month}/plan/${categoryId}`, json("PUT", { amount })),
+  copyPreviousPlan: (ledgerId: string, month: string) =>
+    api<MonthSummary>(`/budget/ledgers/${ledgerId}/months/${month}/copy-previous`, json("POST")),
+  trend: (ledgerId: string, end: string, months = 12) =>
+    api<TrendPoint[]>(`/budget/ledgers/${ledgerId}/trend${query({ end, months })}`),
 };
 
 /** The user's local date (the server's may differ). */

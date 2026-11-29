@@ -4,7 +4,7 @@ from fastapi import APIRouter
 
 
 def routers() -> list[APIRouter]:
-    from app.apps.budget import recurring, router, transactions
+    from app.apps.budget import plan, recurring, router, transactions
 
     recurring.register()  # reacts to To-do (reminders ticked off, the to-do list loading)
-    return [router.router, transactions.router, recurring.router]
+    return [router.router, transactions.router, recurring.router, plan.router]

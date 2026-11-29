@@ -129,3 +129,30 @@ export type Occurrence = {
   account_id: string;
   category_id: string | null;
 };
+
+export type PlanLine = {
+  category_id: string;
+  name: string;
+  kind: CategoryKind;
+  color: string;
+  planned: string | null;
+  actual: string;
+  upcoming: string;
+};
+
+export type MonthSummary = {
+  month: string;
+  lines: PlanLine[];
+  uncategorized_income: string;
+  uncategorized_spending: string;
+  totals: {
+    income_planned: string;
+    income_actual: string;
+    income_upcoming: string;
+    spending_planned: string;
+    spending_actual: string;
+    spending_upcoming: string;
+  };
+};
+
+export type TrendPoint = { month: string; income: string; spending: string };
