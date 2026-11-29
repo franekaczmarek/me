@@ -91,3 +91,41 @@ export type TransferInput = {
 export type Transfer = { transfer_id: string; outgoing: Transaction; incoming: Transaction };
 
 export type TransactionFilters = { account_id?: string; category_id?: string; q?: string; start?: string; end?: string };
+
+export type Frequency = "weekly" | "monthly" | "yearly";
+
+export type RecurringInput = {
+  name: string;
+  /** Negative = a bill, positive = income. */
+  amount: string;
+  account_id: string;
+  category_id: string | null;
+  payee: string;
+  frequency: Frequency;
+  every: number;
+  starts_on: string;
+  ends_on: string | null;
+  create_task: boolean;
+  lead_days: number;
+  assignee_id: string | null;
+  active: boolean;
+};
+
+export type Recurring = RecurringInput & { id: string; ledger_id: string; next_due: string | null; overdue: number };
+
+export type OccurrenceStatus = "planned" | "paid" | "skipped";
+
+export type Occurrence = {
+  id: string;
+  ledger_id: string;
+  recurring_id: string;
+  due_date: string;
+  amount: string;
+  status: OccurrenceStatus;
+  transaction_id: string | null;
+  task_id: string | null;
+  paid_at: string | null;
+  name: string;
+  account_id: string;
+  category_id: string | null;
+};

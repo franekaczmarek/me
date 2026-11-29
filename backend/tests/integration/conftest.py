@@ -141,3 +141,8 @@ def api2(supa2: Supa) -> Iterator[TestClient]:
     """The FastAPI app, called as the second test account."""
     with TestClient(app, headers={"Authorization": f"Bearer {supa2.token}"}) as client:
         yield client
+
+
+@pytest.fixture(autouse=True)
+def no_cross_app_events() -> None:
+    """Overrides the unit-test fixture: integration tests run the apps' event handlers."""

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from app.apps.tasks.calendar.router import MAX_RANGE_DAYS, load_days_off, load_occurrences, load_schedule
 from app.core.supabase import Supabase, SupabaseDep, one_or_404, parallel
+from app.ecosystem.events import emit_safely
 from app.apps.tasks.todo.days import build_days, missed_before, window_end
 from app.apps.tasks.todo.recurrence import Rule, occurrences
 from app.apps.tasks.todo.schemas import TASK_COLUMNS, DaysFeed, Task, TaskCreate, TaskUpdate, task_row
@@ -71,6 +72,9 @@ def read_days(
     day = _today(today)
     end = window_end(day)
     week_ago = missed_before(day)
+    if sync:
+        # Other apps top up their reminders first, so they show in this load.
+        emit_safely("todo.feed_sync", db=db, today=day)
     routines, rows, schedule, events = parallel(
         lambda: db.rest("GET", ROUTINES, params={"select": ROUTINE_COLUMNS, "active": "eq.true"}) if sync else [],
         lambda: db.rest(
@@ -177,7 +181,10 @@ def complete_task(task_id: UUID, db: SupabaseDep, body: CompleteBody | None = No
         # Noon UTC keeps the planned date as the completion day.
         changes["completed_at"] = f"{task['planned_date']}T12:00:00+00:00"
     rows = db.rest("PATCH", TASKS, params={"id": f"eq.{task_id}", "select": TASK_COLUMNS}, json=changes)
-    return one_or_404(rows, "Task")
+    done = one_or_404(rows, "Task")
+    if done.get("source_app"):
+        emit_safely("task.completed", db=db, task=done)
+    return done
 
 
 @router.post("/tasks/{task_id}/reopen", response_model=Task)
@@ -188,7 +195,10 @@ def reopen_task(task_id: UUID, db: SupabaseDep) -> Any:
         params={"id": f"eq.{task_id}", "select": TASK_COLUMNS},
         json={"status": "open", "completed_at": None},
     )
-    return one_or_404(rows, "Task")
+    reopened = one_or_404(rows, "Task")
+    if reopened.get("source_app"):
+        emit_safely("task.reopened", db=db, task=reopened)
+    return reopened
 
 
 @router.post("/tasks/{task_id}/skip", response_model=Task)

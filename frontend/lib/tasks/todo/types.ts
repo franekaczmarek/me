@@ -35,6 +35,9 @@ export type Task = {
   assignee_id?: string | null;
   /** Who ticked it off. */
   completed_by?: string | null;
+  /** Made by another app for one of its records (e.g. "budget" for a bill reminder). */
+  source_app?: string | null;
+  source_ref?: string | null;
 };
 
 /** A calendar event shown on a day of the to-do list. */

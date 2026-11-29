@@ -21,6 +21,7 @@ export const ROUTES = {
   mail: "/tasks/mail",
   timeline: "/life/timeline",
   transactions: "/budget/transactions",
+  recurring: "/budget/recurring",
   accounts: "/budget/accounts",
   categories: "/budget/categories",
 } as const;
@@ -57,6 +58,7 @@ export const APPS: MeApp[] = [
     href: ROUTES.transactions,
     tabs: [
       { href: ROUTES.transactions, label: "Transactions" },
+      { href: ROUTES.recurring, label: "Bills & income" },
       { href: ROUTES.accounts, label: "Accounts" },
       { href: ROUTES.categories, label: "Categories" },
     ],

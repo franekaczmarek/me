@@ -1,11 +1,15 @@
 // Backend calls of the Budget app.
 import { api } from "@/lib/api";
+import { isoDay } from "@/lib/dates";
 import type {
   Account,
   AccountInput,
   Category,
   CategoryInput,
   Ledger,
+  Occurrence,
+  Recurring,
+  RecurringInput,
   Transaction,
   TransactionFilters,
   TransactionInput,
@@ -58,4 +62,21 @@ export const budgetApi = {
     api<Transfer>(`/budget/ledgers/${ledgerId}/transfers`, json("POST", input)),
   replaceTransfer: (transferId: string, input: TransferInput) =>
     api<Transfer>(`/budget/transfers/${transferId}`, json("PUT", input)),
+
+  recurring: (ledgerId: string) => api<Recurring[]>(`/budget/ledgers/${ledgerId}/recurring${query({ today: today() })}`),
+  createRecurring: (ledgerId: string, input: RecurringInput) =>
+    api<Recurring>(`/budget/ledgers/${ledgerId}/recurring${query({ today: today() })}`, json("POST", input)),
+  replaceRecurring: (id: string, input: RecurringInput) =>
+    api<Recurring>(`/budget/recurring/${id}${query({ today: today() })}`, json("PUT", input)),
+  deleteRecurring: (id: string) => api<void>(`/budget/recurring/${id}`, json("DELETE")),
+  occurrences: (ledgerId: string, start: string, end: string) =>
+    api<Occurrence[]>(`/budget/ledgers/${ledgerId}/occurrences${query({ start, end })}`),
+  pay: (id: string, input: { date?: string; amount?: string } = {}) =>
+    api<Occurrence>(`/budget/occurrences/${id}/pay`, json("POST", { date: today(), ...input })),
+  skip: (id: string) => api<Occurrence>(`/budget/occurrences/${id}/skip`, json("POST")),
+  reopenOccurrence: (id: string) =>
+    api<Occurrence>(`/budget/occurrences/${id}/reopen${query({ today: today() })}`, json("POST")),
 };
+
+/** The user's local date (the server's may differ). */
+const today = () => isoDay(new Date());

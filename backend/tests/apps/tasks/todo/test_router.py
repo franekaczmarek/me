@@ -341,3 +341,21 @@ def test_make_a_task_private_or_unassign_it(api: TestClient, fake_db: FakeSupaba
 def test_a_change_the_household_forbids_is_403(api: TestClient, fake_db: FakeSupabase) -> None:
     fake_db.reply(403, {"code": "42501", "message": "new row violates row-level security policy"})
     assert api.patch(f"/todo/tasks/{TASK_ID}", json={"household_id": HOME}).status_code == 403
+
+
+def test_completing_and_reopening_a_linked_task_tells_other_apps(api: TestClient, fake_db: FakeSupabase) -> None:
+    from app.ecosystem import events
+
+    seen: list[tuple[str, str]] = []
+    events.subscribe("task.completed", lambda db, task: seen.append(("completed", task["source_ref"])))
+    events.subscribe("task.reopened", lambda db, task: seen.append(("reopened", task["source_ref"])))
+    linked = {**TASK_ROW, "source_app": "budget", "source_ref": "occ-1"}
+    fake_db.reply(200, [{"planned_date": "2026-03-04"}])
+    fake_db.reply(200, [{**linked, "status": "done", "completed_at": "2026-03-04T12:00:00+00:00"}])
+    api.post(f"/todo/tasks/{TASK_ID}/complete", json={"today": "2026-03-04"})
+    fake_db.reply(200, [linked])
+    api.post(f"/todo/tasks/{TASK_ID}/reopen")
+    fake_db.reply(200, [{"planned_date": "2026-03-04"}])
+    fake_db.reply(200, [{**TASK_ROW, "status": "done", "completed_at": "2026-03-04T12:00:00+00:00"}])
+    api.post(f"/todo/tasks/{TASK_ID}/complete", json={"today": "2026-03-04"})  # an ordinary task: no event
+    assert seen == [("completed", "occ-1"), ("reopened", "occ-1")]

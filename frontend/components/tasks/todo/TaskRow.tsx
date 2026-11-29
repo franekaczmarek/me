@@ -79,6 +79,11 @@ export function TaskRow({ task, today, overdue, onToggle, onOpen, onMove, onSkip
             📅
           </span>
         )}
+        {task.source_app === "budget" && (
+          <span aria-label="Bill from Budget" title="A bill or income from the Budget app: ticking it off records the payment" className="mr-1.5">
+            💸
+          </span>
+        )}
         {task.source_mail_id && (
           <span aria-label="From an email" title="Made from an email (see its notes)" className="mr-1.5">
             📧

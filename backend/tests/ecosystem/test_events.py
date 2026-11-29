@@ -48,3 +48,13 @@ def test_a_failing_handler_reaches_the_caller() -> None:
     events.subscribe("e", broken)
     with pytest.raises(RuntimeError, match="boom"):
         events.emit("e")
+
+
+def test_emit_safely_logs_a_failing_handler_and_runs_the_rest(caplog: pytest.LogCaptureFixture) -> None:
+    def broken(**_: object) -> None:
+        raise RuntimeError("boom")
+
+    events.subscribe("e", broken)
+    events.subscribe("e", lambda **_: "ok")
+    assert events.emit_safely("e", x=1) == ["ok"]
+    assert "Handler broken of e failed" in caplog.text

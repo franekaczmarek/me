@@ -15,7 +15,8 @@ Duration = Annotated[int, Field(ge=1, le=1440, description="Estimated minutes")]
 TASK_COLUMNS = (
     "id,title,notes,planned_date,deadline,duration_min,priority,fixed_day,status,completed_at,"
     "first_planned_date,postponed_count,routine_id,occurrence_date,position,created_at,"
-    "source_event_id,source_occurrence_date,source_mail_id,user_id,household_id,assignee_id,completed_by"
+    "source_event_id,source_occurrence_date,source_mail_id,user_id,household_id,assignee_id,completed_by,"
+    "source_app,source_ref"
 )
 
 
@@ -93,6 +94,9 @@ class Task(BaseModel):
     assignee_id: UUID | None = None
     #: Who ticked it off.
     completed_by: UUID | None = None
+    #: Made by another app for one of its records (e.g. "budget" + a bill occurrence id).
+    source_app: str | None = None
+    source_ref: str | None = None
 
 
 def counts_for(task: Task, user_id: str | UUID) -> bool:

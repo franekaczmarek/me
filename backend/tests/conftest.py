@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 import time
 import uuid
 
@@ -43,3 +44,16 @@ def make_token(
 @pytest.fixture
 def client() -> TestClient:
     return TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def no_cross_app_events() -> Iterator[None]:
+    """Unit tests of one app don't run other apps' event handlers (they'd use the fake database's
+    queued answers). Tests of a handler call it directly; integration tests keep them all."""
+    from app.ecosystem import events
+
+    saved = {name: list(handlers) for name, handlers in events._handlers.items()}
+    events._handlers.clear()
+    yield
+    events._handlers.clear()
+    events._handlers.update(saved)
