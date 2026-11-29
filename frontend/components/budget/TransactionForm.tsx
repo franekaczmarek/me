@@ -99,8 +99,16 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
     totalCents !== null && shareCents.every((c) => c !== null)
       ? totalCents - shareCents.reduce<number>((sum, c) => sum + (c ?? 0), 0)
       : null;
-  // Whose share it is matters only when someone paid personally.
-  const splitsPeople = people.length > 1 && !!paidBy;
+  // Shared budgets: an account is someone's or joint (owner_id null). Spending from someone's account
+  // is theirs to be paid back for; income into a joint account is a deposit by "Paid by".
+  const shared = people.length > 1;
+  const account = accounts.find((a) => a.id === accountId);
+  const jointAccount = shared && !!account && account.owner_id === null;
+  const payer = paidBy || account?.owner_id || "";
+  const deposit = jointAccount && kind === "income";
+  const me = people.find((m) => m.is_me)?.user_id ?? "";
+  // Whose share it is matters for spending (and for income nobody deposited).
+  const splitsPeople = shared && !deposit && (kind === "expense" || !payer);
 
   async function run(action: () => Promise<void>) {
     setError(null);
@@ -123,6 +131,7 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
       if (remaining !== 0) return setError("The parts must add up to the amount.");
     }
     if (splitsPeople && shareMode === "custom" && shareLeft !== 0) return setError("The shares must add up to the amount.");
+    if (deposit && !paidBy) return setError("Say who deposited the money.");
     run(() =>
       onSave({
         account_id: accountId,
@@ -137,7 +146,7 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
         splits: splits.map((s, i) => ({ category_id: s.category_id || null, amount: signed(splitCents[i]!), note: s.note.trim() })),
         ...(people.length > 1
           ? {
-              share_mode: splitsPeople ? shareMode : "equal",
+              share_mode: splitsPeople && !(shareMode === "payer" && !payer) ? shareMode : "equal",
               shares:
                 splitsPeople && shareMode === "custom"
                   ? people.map((m, i) => ({ user_id: m.user_id, amount: signed(shareCents[i] ?? 0) })).filter((s) => toCents(s.amount) !== 0)
@@ -163,6 +172,8 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
             onClick={() => {
               setKind(k);
               setCategoryId("");
+              // Money into a joint account is someone's deposit: by default the user's.
+              if (k === "income" && jointAccount && !paidBy && !t) setPaidBy(me);
               setSplits((rows) => rows.map((r) => ({ ...r, category_id: "" })));
             }}
             className="flex-1 rounded-full px-3 py-1.5 text-sm font-medium text-stone-500 capitalize aria-pressed:bg-white aria-pressed:text-stone-800 aria-pressed:shadow-sm dark:text-zinc-400 dark:aria-pressed:bg-zinc-900 dark:aria-pressed:text-zinc-100"
@@ -258,11 +269,17 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
         </fieldset>
       )}
 
-      {people.length > 1 && (
+      {shared && (
         <label className={label}>
-          Paid by
+          {deposit ? "Deposited by" : kind === "income" ? "Received by" : "Paid by"}
           <select className={input} value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-            <option value="">Joint money (nobody personally)</option>
+            <option value="">
+              {account?.owner_id
+                ? `From the account's owner (${people.find((m) => m.user_id === account.owner_id)?.name ?? "them"})`
+                : deposit
+                  ? "Choose who"
+                  : "The joint account"}
+            </option>
             {people.map((m) => (
               <option key={m.user_id} value={m.user_id}>
                 {m.is_me ? `Me (${m.name})` : m.name}
@@ -274,11 +291,11 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
       {splitsPeople && (
         <fieldset className="flex flex-col gap-2 text-sm">
           <legend className={`${label} mb-1`}>Whose is it</legend>
-          <div role="group" aria-label="Whose is it" className="flex rounded-full bg-stone-100 p-0.5 dark:bg-zinc-800">
+          <div className="flex rounded-full bg-stone-100 p-0.5 dark:bg-zinc-800">
             {(
               [
                 ["equal", "Split equally"],
-                ["payer", "Only the payer's"],
+                ...(payer ? ([["payer", "Only the payer's"]] as const) : []),
                 ["custom", "Custom"],
               ] as const
             ).map(([mode, text]) => (

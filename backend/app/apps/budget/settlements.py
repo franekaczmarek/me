@@ -10,9 +10,9 @@ from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, StringConstraints, model_validator
 
 from app.apps.budget.money import Money, to_money
-from app.apps.budget.router import TRANSACTIONS, read_ledger
+from app.apps.budget.router import ACCOUNTS, TRANSACTIONS, read_ledger
 from app.apps.budget.schemas import Ledger
-from app.apps.budget.settle import Move, Settlement, balances, simplify
+from app.apps.budget.settle import Settlement, from_transactions, simplify, standings
 from app.core.supabase import Supabase, SupabaseDep, one_or_404, parallel
 from app.ecosystem.households import member_name, rpc
 
@@ -28,7 +28,13 @@ class Person(BaseModel):
     name: str
     color: str
     is_me: bool
-    #: > 0: the others owe them; < 0: they owe the others.
+    #: Put into joint accounts (net of withdrawals).
+    deposited: Money
+    #: Paid personally for shared spending (minus shared income they kept).
+    paid: Money
+    #: Their part of the spending (minus their part of income).
+    share: Money
+    #: > 0: ahead (the others owe them, or it's still in the joint accounts); < 0: behind.
     net: Money
 
 
@@ -42,6 +48,9 @@ class Debt(BaseModel):
 
 class Balances(BaseModel):
     people: list[Person]
+    #: Deposits not spent yet (the sum of everyone's net; the joint accounts' balances may also hold
+    #: money that isn't anyone's, e.g. an opening balance).
+    unspent_deposits: Money
     #: The fewest payments that settle everything.
     debts: list[Debt]
 
@@ -75,58 +84,65 @@ def shared_ledger(db: Supabase, ledger_id: UUID) -> Ledger:
     return ledger
 
 
-def paid_moves(db: Supabase, ledger_id: UUID) -> list[Move]:
-    """Every actual transaction someone paid personally (page by page: there can be thousands)."""
-    moves: list[Move] = []
+def all_rows(db: Supabase, ledger_id: UUID) -> list[dict[str, Any]]:
+    """Every actual transaction of the budget (page by page: there can be thousands)."""
+    rows: list[dict[str, Any]] = []
     offset = 0
     while True:
-        rows = db.rest(
+        page = db.rest(
             "GET",
             TRANSACTIONS,
             params={
-                "ledger_id": f"eq.{ledger_id}", "paid_by": "not.is.null", "status": "eq.actual", "transfer_id": "is.null",
-                "select": "id,amount,paid_by,share_mode,shares:budget_transaction_shares(user_id,amount)",
+                "ledger_id": f"eq.{ledger_id}", "status": "eq.actual",
+                "select": "id,account_id,amount,paid_by,share_mode,transfer_id,shares:budget_transaction_shares(user_id,amount)",
                 "order": "id", "limit": str(PAGE), "offset": str(offset),
             },
         )
-        moves += [
-            Move(to_money(r["amount"]), str(r["paid_by"]), r["share_mode"],
-                 {str(s["user_id"]): to_money(s["amount"]) for s in r["shares"]})
-            for r in rows
-        ]
-        if len(rows) < PAGE:
-            return moves
+        rows += page
+        if len(page) < PAGE:
+            return rows
         offset += PAGE
 
 
 @router.get("/ledgers/{ledger_id}/balances", response_model=Balances)
 def read_balances(ledger_id: UUID, db: SupabaseDep) -> Balances:
     shared_ledger(db, ledger_id)
-    members, moves, settled = parallel(
+    members, rows, accounts, settled = parallel(
         lambda: rpc(db, "household_member_list"),
-        lambda: paid_moves(db, ledger_id),
+        lambda: all_rows(db, ledger_id),
+        lambda: db.rest("GET", ACCOUNTS, params={"ledger_id": f"eq.{ledger_id}", "select": "id,owner_id"}),
         lambda: db.rest("GET", SETTLEMENTS, params={"ledger_id": f"eq.{ledger_id}", "select": "from_user_id,to_user_id,amount"}),
     )
     by_id: dict[str, dict[str, Any]] = {str(m["user_id"]): m for m in members}
-    net = balances(
+    owners = {str(a["id"]): (str(a["owner_id"]) if a["owner_id"] else None) for a in accounts}
+    moves, deposits = from_transactions(rows, owners)
+    standing = standings(
         moves,
+        deposits,
         [Settlement(str(s["from_user_id"]), str(s["to_user_id"]), to_money(s["amount"])) for s in settled],
         list(by_id),
     )
+    net = {user: s.net for user, s in standing.items()}
 
     def name(user: str) -> str:
         return member_name(by_id[user]) if user in by_id else "Former member"
 
+    cent = Decimal("0.01")
     people = [
         Person(user_id=u, name=name(u), color=by_id[u]["color"] if u in by_id else "#a8a29e", is_me=u == db.user_id,
-               net=v.quantize(Decimal("0.01")))
-        for u, v in net.items()
+               deposited=s.deposited.quantize(cent), paid=s.paid.quantize(cent), share=s.share.quantize(cent),
+               net=s.net.quantize(cent))
+        for u, s in standing.items()
     ]
     debts = [
         Debt(from_user_id=d.from_user, from_name=name(d.from_user), to_user_id=d.to_user, to_name=name(d.to_user), amount=d.amount)
         for d in simplify(net)
     ]
-    return Balances(people=sorted(people, key=lambda p: (not p.is_me, p.name.lower())), debts=debts)
+    return Balances(
+        people=sorted(people, key=lambda p: (not p.is_me, p.name.lower())),
+        debts=debts,
+        unspent_deposits=sum(net.values(), Decimal("0.00")),
+    )
 
 
 @router.get("/ledgers/{ledger_id}/settlements", response_model=list[SettlementOut])

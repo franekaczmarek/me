@@ -43,21 +43,32 @@ def test_custom_shares_must_add_up() -> None:
 
 
 def test_balances_and_who_owes_whom(api: TestClient, fake_db: FakeSupabase) -> None:
+    joint, mine = "aaaaaaaa-0000-0000-0000-000000000001", "aaaaaaaa-0000-0000-0000-000000000002"
     fake_db.reply(200, [SHARED])
     fake_db.reply(200, MEMBERS)
     fake_db.reply(200, [
-        {"id": "t1", "amount": -100, "paid_by": ME, "share_mode": "equal", "shares": []},
-        {"id": "t2", "amount": "-20", "paid_by": JULIA, "share_mode": "payer", "shares": []},
-        {"id": "t3", "amount": "-90", "paid_by": JULIA, "share_mode": "custom",
-         "shares": [{"user_id": ME, "amount": "-60"}, {"user_id": JULIA, "amount": "-30"}]},
+        {"id": "t0", "account_id": joint, "amount": "1000", "paid_by": JULIA, "share_mode": "equal", "transfer_id": None, "shares": []},
+        {"id": "t1", "account_id": joint, "amount": -100, "paid_by": None, "share_mode": "equal", "transfer_id": None, "shares": []},
+        {"id": "t2", "account_id": mine, "amount": "-20", "paid_by": None, "share_mode": "payer", "transfer_id": None, "shares": []},
+        {"id": "t3", "account_id": mine, "amount": "-90", "paid_by": None, "share_mode": "custom", "transfer_id": None,
+         "shares": [{"user_id": ME, "amount": "-30"}, {"user_id": JULIA, "amount": "-60"}]},
     ])
+    fake_db.reply(200, [{"id": joint, "owner_id": None}, {"id": mine, "owner_id": ME}])
     fake_db.reply(200, [{"from_user_id": JULIA, "to_user_id": ME, "amount": "5"}])
     body = api.get(f"/budget/ledgers/{LEDGER}/balances").json()
-    # Franek: +100 paid, -50 own half, -60 his share of Julia's 90, -5 got back → -15
-    assert [(p["name"], p["net"], p["is_me"]) for p in body["people"]] == [("Franek", "-15.00", True), ("Julia", "15.00", False)]
-    assert body["debts"] == [{"from_user_id": ME, "from_name": "Franek", "to_user_id": JULIA, "to_name": "Julia", "amount": "15.00"}]
+    people = {p["name"]: p for p in body["people"]}
+    # Franek: paid 110 from his own account, his shares 50 + 20 + 30, got 5 back → +5
+    assert {k: people["Franek"][k] for k in ("deposited", "paid", "share", "net")} == {
+        "deposited": "0.00", "paid": "110.00", "share": "100.00", "net": "5.00",
+    }
+    # Julia: deposited 1000, her shares 50 + 60, paid back 5 → +895 (900 is still in the joint account)
+    assert {k: people["Julia"][k] for k in ("deposited", "paid", "share", "net")} == {
+        "deposited": "1000.00", "paid": "0.00", "share": "110.00", "net": "895.00",
+    }
+    assert body["unspent_deposits"] == "900.00"
+    assert body["debts"] == []  # nobody is behind
     query = fake_db.requests[2].url.params
-    assert (query["paid_by"], query["status"], query["transfer_id"], query["limit"]) == ("not.is.null", "eq.actual", "is.null", "1000")
+    assert (query["status"], query["limit"]) == ("eq.actual", "1000")
 
 
 def test_a_private_budget_has_nothing_to_settle(api: TestClient, fake_db: FakeSupabase) -> None:

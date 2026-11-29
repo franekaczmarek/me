@@ -58,3 +58,56 @@ test("a shared dinner paid by one shows as a debt for the other, until it's paid
     await partner.context().close();
   }
 });
+
+test("a joint account: both deposit, spending is split in half, and whoever put in less is behind", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  const tag = `e2e${Date.now()}`;
+  const owner = await (await browser.newContext()).newPage();
+  const partner = await (await browser.newContext()).newPage();
+  await logIn(owner);
+  await logIn(partner, undefined, testUser2);
+  const ownerApi = await apiClient(owner, request);
+  const partnerApi = await apiClient(partner, request);
+  await ownerApi.post("/households/me/leave", {});
+  await partnerApi.post("/households/me/leave", {});
+  await ownerApi.post("/households", { name: "E2E home" });
+  const { code } = await (await ownerApi.post("/households/me/invites", {})).json();
+  await partnerApi.post("/households/join", { code });
+  const ledger = await (await ownerApi.post("/budget/ledgers", { name: `${tag} ours` })).json();
+
+  async function add(page: typeof owner, kind: "income" | "expense", amount: string, description: string) {
+    await page.goto("/budget/transactions");
+    await page.getByRole("button", { name: `👥 ${tag} ours` }).click();
+    await page.getByRole("button", { name: "Add transaction" }).click();
+    const panel = page.getByRole("complementary", { name: "New transaction" });
+    if (kind === "income") await panel.getByRole("button", { name: "income" }).click();
+    await panel.getByLabel(/^Amount/).fill(amount);
+    await panel.getByLabel("Description").fill(description);
+    await panel.getByRole("button", { name: "Add transaction" }).click();
+    await expect(page.getByText(description, { exact: true })).toBeVisible();
+  }
+
+  try {
+    // The shared budget starts with a joint account.
+    await owner.goto("/budget/accounts");
+    await owner.getByRole("button", { name: `👥 ${tag} ours` }).click();
+    await expect(owner.getByRole("listitem", { name: "Joint account" })).toContainText("Joint");
+
+    await add(owner, "income", "3000", `${tag} my deposit`); // "Deposited by" defaults to the user
+    await add(partner, "income", "1000", `${tag} her deposit`);
+    await add(owner, "expense", "3000", `${tag} rent`); // from the joint account: split equally
+
+    await partner.goto("/budget/overview");
+    const card = partner.getByRole("region", { name: "Settle up" });
+    await expect(card.getByRole("listitem", { name: "You" })).toContainText("1000,00 zł");
+    await expect(card.getByRole("listitem", { name: "You" })).toContainText("-500,00 zł");
+    await expect(card).toContainText(/You owe .+\s500,00\szł/); // Intl puts a no-break space before zł
+    await expect(card).toContainText("Deposits not spent yet: 1000,00 zł");
+  } finally {
+    await ownerApi.delete(`/budget/ledgers/${ledger.id}`);
+    await partnerApi.post("/households/me/leave", {});
+    await ownerApi.post("/households/me/leave", {});
+    await owner.context().close();
+    await partner.context().close();
+  }
+});

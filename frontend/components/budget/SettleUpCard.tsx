@@ -79,7 +79,7 @@ export function SettleUpCard({ ledger }: { ledger: Ledger }) {
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-sm font-medium text-stone-800 dark:text-zinc-100">{debtText(d, me, ledger.currency)}</span>
                     {!paying && (
-                      <button type="button" className={textButton} onClick={() => setPaying({ debt: d, amount: d.amount.replace(".", ",") })}>
+                      <button type="button" className={`${textButton} shrink-0 whitespace-nowrap`} onClick={() => setPaying({ debt: d, amount: d.amount.replace(".", ",") })}>
                         Record payment
                       </button>
                     )}
@@ -122,17 +122,33 @@ export function SettleUpCard({ ledger }: { ledger: Ledger }) {
               ))}
             </ul>
           )}
-          <ul aria-label="Balances of people" className="flex flex-col gap-1.5 border-t border-stone-100 pt-3 dark:border-zinc-800">
+          <ul aria-label="Who put in what" className="flex flex-col gap-2.5 border-t border-stone-100 pt-3 dark:border-zinc-800">
             {balances.people.map((p) => (
-              <li key={p.user_id} className="flex items-center justify-between gap-2 text-xs text-stone-500 dark:text-zinc-400">
-                <span className="flex items-center gap-2">
-                  <MemberAvatar member={p} size="sm" />
-                  {p.is_me ? "You" : p.name}
-                </span>
-                <span className="tabular-nums">{formatMoney(p.net, ledger.currency, { sign: true })}</span>
+              <li key={p.user_id} aria-label={p.is_me ? "You" : p.name} className="flex items-start gap-2">
+                <MemberAvatar member={p} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="truncate font-medium text-stone-800 dark:text-zinc-100">{p.is_me ? "You" : p.name}</span>
+                    <span
+                      title="Balance: deposited + paid − share"
+                      className={`shrink-0 font-semibold tabular-nums ${p.net.startsWith("-") ? "text-[#c2412f] dark:text-[#ffb3a8]" : "text-stone-800 dark:text-zinc-100"}`}
+                    >
+                      {formatMoney(p.net, ledger.currency, { sign: true })}
+                    </span>
+                  </p>
+                  <p className="text-xs text-stone-500 tabular-nums dark:text-zinc-400">
+                    Deposited {formatMoney(p.deposited, ledger.currency)} · Paid {formatMoney(p.paid, ledger.currency)} · Share{" "}
+                    {formatMoney(p.share, ledger.currency)}
+                  </p>
+                </div>
               </li>
             ))}
           </ul>
+          {balances.unspent_deposits !== "0.00" && (
+            <p className="text-xs text-stone-500 dark:text-zinc-400">
+              Deposits not spent yet: {formatMoney(balances.unspent_deposits, ledger.currency)} (it belongs to whoever is ahead)
+            </p>
+          )}
           {history.length > 0 && (
             <details className="text-xs text-stone-500 dark:text-zinc-400">
               <summary className="cursor-pointer">Paybacks ({history.length})</summary>
@@ -162,7 +178,7 @@ export function SettleUpCard({ ledger }: { ledger: Ledger }) {
             </details>
           )}
           <p className="text-xs text-stone-500 dark:text-zinc-400">
-            Counts what someone paid personally (“Paid by”) and whose share it was.
+            Balance = deposited + paid personally − their share. Spending from the joint account is split; whoever is behind tops up or pays back.
           </p>
         </div>
       )}

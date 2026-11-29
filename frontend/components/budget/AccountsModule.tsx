@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { budgetApi } from "@/lib/budget/api";
 import { formatMoney, fromCents, sumMoney, toCents } from "@/lib/budget/money";
 import type { Account, AccountInput, AccountKind, Ledger } from "@/lib/budget/types";
+import type { Member } from "@/lib/households";
+import { useHousehold } from "@/lib/useHousehold";
 import { card, errorBox, input, label, primary, secondary, textButton } from "./ui";
 
 const KINDS: { value: AccountKind; label: string; icon: string }[] = [
@@ -17,11 +19,14 @@ const kindOf = (kind: AccountKind) => KINDS.find((k) => k.value === kind) ?? KIN
 
 function AccountForm({
   account,
+  people,
   submitLabel,
   onSave,
   onCancel,
 }: {
   account?: Account;
+  /** Shared budgets: whose the account can be. */
+  people: Member[];
   submitLabel: string;
   onSave: (input: AccountInput) => Promise<void>;
   onCancel: () => void;
@@ -29,6 +34,7 @@ function AccountForm({
   const [name, setName] = useState(account?.name ?? "");
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? "checking");
   const [opening, setOpening] = useState((account?.opening_balance ?? "0.00").replace(".", ","));
+  const [owner, setOwner] = useState(account?.owner_id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -40,7 +46,12 @@ function AccountForm({
     setError(null);
     setPending(true);
     try {
-      await onSave({ name: name.trim(), kind, opening_balance: fromCents(cents) });
+      await onSave({
+        name: name.trim(),
+        kind,
+        opening_balance: fromCents(cents),
+        ...(people.length > 1 ? { owner_id: owner || null } : {}),
+      });
     } catch (err) {
       setError((err as Error).message);
       setPending(false);
@@ -70,6 +81,19 @@ function AccountForm({
           <input className={`${input} tabular-nums`} inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
         </label>
       </div>
+      {people.length > 1 && (
+        <label className={label}>
+          Whose account
+          <select className={input} value={owner} onChange={(e) => setOwner(e.target.value)}>
+            <option value="">Joint (shared by everyone)</option>
+            {people.map((m) => (
+              <option key={m.user_id} value={m.user_id}>
+                {m.is_me ? `Mine (${m.name})` : `${m.name}'s`}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="flex items-center gap-3">
         <button type="submit" className={primary} disabled={pending}>
           {pending ? "Saving…" : submitLabel}
@@ -89,6 +113,13 @@ export function AccountsModule({ ledger }: { ledger: Ledger }) {
   const [editing, setEditing] = useState<string | null>(null); // account id, or "new"
   const [confirm, setConfirm] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const household = useHousehold();
+  const people = ledger.shared ? (household?.members ?? []) : [];
+  const ownerName = (id: string | null) => {
+    if (!id) return "Joint";
+    const m = people.find((p) => p.user_id === id);
+    return m ? (m.is_me ? "Mine" : `${m.name}'s`) : "Someone's";
+  };
 
   const load = useCallback(() => budgetApi.accounts(ledger.id), [ledger.id]);
   useEffect(() => {
@@ -147,13 +178,13 @@ export function AccountsModule({ ledger }: { ledger: Ledger }) {
       <ul aria-label="Accounts" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {editing === "new" && (
           <li className={`${card} p-5`}>
-            <AccountForm submitLabel="Add account" onCancel={() => setEditing(null)} onSave={(body) => act(() => budgetApi.createAccount(ledger.id, body))} />
+            <AccountForm people={people} submitLabel="Add account" onCancel={() => setEditing(null)} onSave={(body) => act(() => budgetApi.createAccount(ledger.id, body))} />
           </li>
         )}
         {[...open, ...archived].map((a) => (
           <li key={a.id} aria-label={a.name} className={`${card} p-5 ${a.archived ? "opacity-60" : ""}`}>
             {editing === a.id ? (
-              <AccountForm account={a} submitLabel="Save changes" onCancel={() => setEditing(null)} onSave={(body) => act(() => budgetApi.updateAccount(a.id, body))} />
+              <AccountForm account={a} people={people} submitLabel="Save changes" onCancel={() => setEditing(null)} onSave={(body) => act(() => budgetApi.updateAccount(a.id, body))} />
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
@@ -165,6 +196,11 @@ export function AccountsModule({ ledger }: { ledger: Ledger }) {
                     <p className="text-xs text-stone-500 dark:text-zinc-400">
                       {kindOf(a.kind).label}
                       {a.archived ? " · archived" : ""}
+                      {ledger.shared && (
+                        <span className="ml-2 rounded-full bg-[#9b87f5]/15 px-2 py-0.5 text-[11px] font-medium text-[#5b4bb0] dark:text-[#c9bdfb]">
+                          {ownerName(a.owner_id)}
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>

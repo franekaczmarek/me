@@ -103,7 +103,9 @@ describe("TransactionForm", () => {
     ];
     const onSave = setup({ people });
     await userEvent.type(screen.getByLabelText("Amount (PLN)"), "90");
-    expect(screen.queryByRole("group", { name: "Whose is it" })).not.toBeInTheDocument(); // joint money: nobody owes anybody
+    // Spending from the joint account is shared; "only the payer's" needs a payer.
+    expect(screen.getByRole("group", { name: "Whose is it" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Only the payer's" })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Paid by"), "j");
     await userEvent.click(screen.getByRole("button", { name: "Custom" }));
     await userEvent.type(screen.getByLabelText("Share of Franek"), "60");
@@ -130,5 +132,30 @@ describe("TransactionForm", () => {
     await userEvent.selectOptions(screen.getByLabelText("Paid by"), "me");
     await save();
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ paid_by: "me", share_mode: "equal", shares: [] }));
+  });
+
+  it("records income into a joint account as a deposit by the user", async () => {
+    const people = [
+      { user_id: "me", role: "owner" as const, color: "#ff7a6b", joined_at: "", name: "Franek", email: null, is_me: true },
+      { user_id: "j", role: "member" as const, color: "#56a8f5", joined_at: "", name: "Julia", email: null, is_me: false },
+    ];
+    const onSave = setup({ people });
+    await userEvent.click(screen.getByRole("button", { name: "income" }));
+    expect(screen.getByLabelText("Deposited by")).toHaveValue("me");
+    expect(screen.queryByRole("group", { name: "Whose is it" })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Amount (PLN)"), "3000");
+    await save();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ amount: "3000.00", paid_by: "me", share_mode: "equal", shares: [] }));
+  });
+
+  it("counts spending from someone's own account as theirs", async () => {
+    const people = [
+      { user_id: "me", role: "owner" as const, color: "#ff7a6b", joined_at: "", name: "Franek", email: null, is_me: true },
+      { user_id: "j", role: "member" as const, color: "#56a8f5", joined_at: "", name: "Julia", email: null, is_me: false },
+    ];
+    const own = [{ ...accounts[0], id: "jul", name: "Julia's card", owner_id: "j" }];
+    setup({ people, accounts: own });
+    expect(screen.getByRole("option", { name: "From the account's owner (Julia)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Only the payer's" })).toBeInTheDocument();
   });
 });

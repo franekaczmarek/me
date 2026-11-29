@@ -165,9 +165,22 @@ export type MonthSummary = {
 
 export type TrendPoint = { month: string; income: string; spending: string };
 
-export type BalancePerson = { user_id: string; name: string; color: string; is_me: boolean; net: string };
+export type BalancePerson = {
+  user_id: string;
+  name: string;
+  color: string;
+  is_me: boolean;
+  /** Put into joint accounts. */
+  deposited: string;
+  /** Paid personally for shared spending. */
+  paid: string;
+  /** Their part of the spending. */
+  share: string;
+  /** > 0 ahead, < 0 behind. */
+  net: string;
+};
 export type Debt = { from_user_id: string; from_name: string; to_user_id: string; to_name: string; amount: string };
-export type Balances = { people: BalancePerson[]; debts: Debt[] };
+export type Balances = { people: BalancePerson[]; debts: Debt[]; unspent_deposits: string };
 
 export type SettlementInput = { from_user_id: string; to_user_id: string; amount: string; date: string; note?: string };
 export type Settlement = SettlementInput & { id: string; ledger_id: string; note: string; created_at: string };
