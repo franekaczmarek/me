@@ -20,10 +20,14 @@ export function EventPhotos({ eventId }: { eventId: string }) {
 
   // Re-fetched each time the panel opens: the signed URLs expire after an hour.
   useEffect(() => {
+    let current = true; // ignore a late answer for an old render
     timelineApi
       .listMedia(eventId)
-      .then(setPhotos)
-      .catch((e: Error) => setError(`Could not load photos: ${e.message}`));
+      .then((data) => current && setPhotos(data))
+      .catch((e: Error) => current && setError(`Could not load photos: ${e.message}`));
+    return () => {
+      current = false;
+    };
   }, [eventId]);
 
   async function upload(files: File[]) {

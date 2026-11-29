@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkSettings } from "./WorkSettings";
 
@@ -32,6 +33,26 @@ beforeEach(() => {
 const scheduleCard = () => screen.getByRole("region", { name: "Work schedule" });
 
 describe("WorkSettings", () => {
+  it("keeps edits when a late second load answers (StrictMode loads twice)", async () => {
+    let answerLate: (s: typeof schedule) => void = () => {};
+    calendarApi.schedule
+      .mockResolvedValueOnce(schedule)
+      .mockImplementationOnce(() => new Promise((resolve) => (answerLate = resolve)));
+    render(
+      <StrictMode>
+        <WorkSettings />
+      </StrictMode>,
+    );
+    // The first load belongs to the discarded first mount: the form waits for the live one,
+    // so nothing the user edits can be overwritten by it.
+    await act(async () => {});
+    expect(within(scheduleCard()).queryByRole("button", { name: "Sat" })).not.toBeInTheDocument();
+    await act(async () => answerLate(schedule));
+    const sat = within(scheduleCard()).getByRole("button", { name: "Sat" });
+    fireEvent.click(sat);
+    expect(sat).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("keeps every day of quick clicks in a row", async () => {
     render(<WorkSettings />);
     const card = await screen.findByRole("region", { name: "Work schedule" });

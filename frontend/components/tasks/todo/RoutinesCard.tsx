@@ -27,10 +27,14 @@ export function RoutinesCard({ onChanged }: { onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let current = true; // ignore a late answer for an old render
     todoApi
       .routines()
-      .then(setRoutines)
-      .catch((e: Error) => setError(`Could not load routines: ${e.message}`));
+      .then((data) => current && setRoutines(data))
+      .catch((e: Error) => current && setError(`Could not load routines: ${e.message}`));
+    return () => {
+      current = false;
+    };
   }, []);
 
   async function run(action: () => Promise<unknown>) {

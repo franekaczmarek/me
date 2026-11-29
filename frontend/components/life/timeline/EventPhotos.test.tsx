@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Media } from "@/lib/life/timeline/types";
@@ -30,6 +30,19 @@ beforeEach(() => {
 });
 
 describe("EventPhotos", () => {
+  it("never shows a previous event's photos that answer late", async () => {
+    let answerOld: (m: Media[]) => void = () => {};
+    timelineApi.listMedia
+      .mockImplementationOnce(() => new Promise((resolve) => (answerOld = resolve)))
+      .mockResolvedValueOnce([photo("p2", "Wedding")]);
+    const { rerender } = render(<EventPhotos eventId="e1" />);
+    rerender(<EventPhotos eventId="e2" />);
+    expect(await screen.findByRole("img", { name: "Wedding" })).toBeInTheDocument();
+    await act(async () => answerOld([photo("p1", "Prom")]));
+    expect(screen.queryByRole("img", { name: "Prom" })).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Wedding" })).toBeInTheDocument();
+  });
+
   it("shows the event's thumbnails", async () => {
     render(<EventPhotos eventId="e1" />);
     const img = await screen.findByRole("img", { name: "Prom" });

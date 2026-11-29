@@ -29,10 +29,15 @@ function ScheduleCard() {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
+    // A late answer (StrictMode runs effects twice) must not overwrite edits made since.
+    let current = true;
     calendarApi
       .schedule()
-      .then(setSchedule)
-      .catch((e: Error) => setError(`Could not load your schedule: ${e.message}`));
+      .then((s) => current && setSchedule(s))
+      .catch((e: Error) => current && setError(`Could not load your schedule: ${e.message}`));
+    return () => {
+      current = false;
+    };
   }, []);
 
   if (!schedule) {
@@ -170,10 +175,14 @@ function DaysOffCard({ onChanged }: { onChanged?: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let current = true;
     calendarApi
       .daysOff()
-      .then(setDaysOff)
-      .catch((e: Error) => setError(`Could not load days off: ${e.message}`));
+      .then((d) => current && setDaysOff(d))
+      .catch((e: Error) => current && setError(`Could not load days off: ${e.message}`));
+    return () => {
+      current = false;
+    };
   }, []);
 
   async function run(action: () => Promise<unknown>) {

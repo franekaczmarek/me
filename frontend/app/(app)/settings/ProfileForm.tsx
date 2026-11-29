@@ -12,10 +12,14 @@ export function ProfileForm() {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
+    let current = true; // ignore a late answer for an old render
     profileApi
       .get()
-      .then(setProfile)
-      .catch((e: Error) => setError(`Could not load the profile: ${e.message}`));
+      .then((data) => current && setProfile(data))
+      .catch((e: Error) => current && setError(`Could not load the profile: ${e.message}`));
+    return () => {
+      current = false;
+    };
   }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
