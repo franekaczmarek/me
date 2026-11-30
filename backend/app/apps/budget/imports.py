@@ -202,7 +202,7 @@ def add_matches(db: Supabase, ledger_id: UUID, account_id: UUID, rows: list[Impo
     end = max(r.date for r in fresh) + timedelta(days=BILL_EARLY_DAYS)
     candidates, accounts, occurrences = parallel(
         lambda: db.rest("GET", TRANSACTIONS, params={
-            "ledger_id": f"eq.{ledger_id}", "account_id": f"neq.{account_id}", "status": "eq.actual",
+            "ledger_id": f"eq.{ledger_id}", "account_id": f"neq.{account_id}", "status": "eq.actual", "investment_id": "is.null",
             "and": f"(date.gte.{start},date.lte.{end})", "select": "id,account_id,date,amount,transfer_id",
         }),
         lambda: db.rest("GET", ACCOUNTS, params={"ledger_id": f"eq.{ledger_id}", "select": "id,name"}),

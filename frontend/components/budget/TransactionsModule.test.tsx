@@ -89,3 +89,18 @@ describe("TransactionsModule", () => {
     expect(await screen.findByRole("region", { name: "Today" })).toBeInTheDocument();
   });
 });
+
+describe("TransactionsModule with investments", () => {
+  it("labels money moved to investments and points there instead of editing it", async () => {
+    budgetApi.transactions.mockResolvedValue({
+      items: [transaction("inv", { amount: "-1000.00", description: "Deposit to IKE", transfer_id: "x", investment_id: "i1" })],
+      next: null,
+    });
+    render(<TransactionsModule ledger={ledger} />);
+    expect(await screen.findByText("To investments")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Deposit to IKE"));
+    expect(screen.getByRole("status")).toHaveTextContent("change it under Investments");
+    expect(screen.getByRole("link", { name: "Open Investments" })).toHaveAttribute("href", "/budget/investments");
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  });
+});

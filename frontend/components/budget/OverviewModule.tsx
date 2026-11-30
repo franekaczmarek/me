@@ -7,7 +7,7 @@ import { budgetApi } from "@/lib/budget/api";
 import { formatMoney, fromCents, sumMoney, toCents } from "@/lib/budget/money";
 import { monthOf } from "@/lib/budget/months";
 import { dueLabel } from "@/lib/budget/recurring";
-import type { Account, Ledger, MonthSummary, Occurrence, TrendPoint } from "@/lib/budget/types";
+import type { Account, Ledger, MonthSummary, NetWorth, Occurrence, TrendPoint } from "@/lib/budget/types";
 import { isoDay } from "@/lib/dates";
 import { MonthPicker } from "./MonthPicker";
 import { PlanBar } from "./PlanModule";
@@ -17,7 +17,7 @@ import { card, errorBox, incomeText, secondary } from "./ui";
 
 const SOON_DAYS = 14;
 
-type Data = { summary: MonthSummary; trend: TrendPoint[]; accounts: Account[]; soon: Occurrence[] };
+type Data = { summary: MonthSummary; trend: TrendPoint[]; accounts: Account[]; soon: Occurrence[]; worth: NetWorth };
 
 function addDays(day: string, n: number): string {
   const d = new Date(`${day}T12:00:00`);
@@ -52,9 +52,10 @@ export function OverviewModule({ ledger }: { ledger: Ledger }) {
       budgetApi.trend(ledger.id, month, 12),
       budgetApi.accounts(ledger.id),
       budgetApi.occurrences(ledger.id, today, addDays(today, SOON_DAYS)),
-    ]).then(([summary, trend, accounts, soon]) => {
+      budgetApi.netWorth(ledger.id),
+    ]).then(([summary, trend, accounts, soon, worth]) => {
       if (id !== latestLoad.current) return;
-      setData({ summary, trend, accounts, soon: soon.filter((o) => o.status === "planned") });
+      setData({ summary, trend, accounts, soon: soon.filter((o) => o.status === "planned"), worth });
       setError(null);
     });
   }, [ledger.id, month, today]);
@@ -115,7 +116,21 @@ export function OverviewModule({ ledger }: { ledger: Ledger }) {
           value={formatMoney(fromCents(left), cur, { sign: true })}
           note={t.spending_upcoming !== "0.00" ? `${formatMoney(t.spending_upcoming, cur)} in bills still to pay` : "No bills left to pay"}
         />
-        <Tile title="All accounts" value={formatMoney(balance, cur)} note={`${data.accounts.filter((a) => !a.archived).length} accounts`} />
+        {data.worth.investments === "0.00" && data.worth.loans === "0.00" ? (
+          <Tile title="All accounts" value={formatMoney(balance, cur)} note={`${data.accounts.filter((a) => !a.archived).length} accounts`} />
+        ) : (
+          <Tile
+            title="Net worth"
+            value={formatMoney(data.worth.total, cur)}
+            note={[
+              `Accounts ${formatMoney(data.worth.accounts, cur)}`,
+              data.worth.investments !== "0.00" ? `investments ${formatMoney(data.worth.investments, cur)}` : "",
+              data.worth.loans !== "0.00" ? `loans −${formatMoney(data.worth.loans, cur)}` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
+        )}
       </div>
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">

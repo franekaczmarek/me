@@ -63,6 +63,8 @@ export type Transaction = {
   status: TransactionStatus;
   notes: string;
   transfer_id: string | null;
+  /** Money moved to/from this investment (changed under Investments). */
+  investment_id?: string | null;
   created_by: string | null;
   created_at: string;
   splits: Split[];
@@ -307,3 +309,46 @@ export type LoanOutcome = {
 };
 
 export type LoanSimulation = Record<OverpaymentEffect, LoanOutcome>;
+
+export type InvestmentKind = "ike" | "ikze" | "brokerage" | "deposit" | "bonds" | "crypto" | "other";
+export type InvestmentEntryKind = "deposit" | "withdrawal" | "dividend" | "interest" | "fee" | "value";
+
+export type InvestmentInput = { name: string; kind: InvestmentKind; archived: boolean };
+
+/** An investment with its figures as of today. */
+export type Investment = InvestmentInput & {
+  id: string;
+  ledger_id: string;
+  value: string;
+  /** Deposits − withdrawals. */
+  invested: string;
+  gain: string;
+  /** gain / invested as a fraction ("0.1455"), null without money put in. */
+  return_rate: string | null;
+  /** Yearly return (0.1 = 10 %), null when too recent. */
+  xirr: number | null;
+  income: string;
+  fees: string;
+  last_valued: string | null;
+};
+
+export type InvestmentEntry = {
+  id: string;
+  investment_id: string;
+  date: string;
+  kind: InvestmentEntryKind;
+  amount: string;
+  account_id: string | null;
+  transaction_id: string | null;
+  note: string;
+};
+
+export type ValuePoint = { date: string; value: string; invested: string };
+
+export type InvestmentDetail = Investment & { entries: InvestmentEntry[]; history: ValuePoint[] };
+
+export type Portfolio = { investments: Investment[]; value: string; invested: string; gain: string; history: ValuePoint[] };
+
+export type EntryInput = { date: string; kind: InvestmentEntryKind; amount: string; account_id: string | null; note: string };
+
+export type NetWorth = { accounts: string; investments: string; loans: string; total: string };

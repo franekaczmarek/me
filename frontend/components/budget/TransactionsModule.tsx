@@ -42,6 +42,7 @@ export function TransactionsModule({ ledger }: { ledger: Ledger }) {
   const household = useHousehold();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [accountFilter, setAccountFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -113,6 +114,7 @@ export function TransactionsModule({ ledger }: { ledger: Ledger }) {
   const total = sumMoney(data.accounts.filter((a) => !a.archived).map((a) => a.balance));
 
   function open(t: Transaction) {
+    if (t.investment_id) return setNotice("Money moved to or from an investment: change it under Investments.");
     if (!t.transfer_id) return setPanel({ mode: "edit", transaction: t });
     const sides = data!.items.filter((x) => x.transfer_id === t.transfer_id);
     const out = sides.find((x) => x.amount.startsWith("-")) ?? t;
@@ -133,6 +135,7 @@ export function TransactionsModule({ ledger }: { ledger: Ledger }) {
   }
 
   function what(t: Transaction): { text: string; color: string } {
+    if (t.investment_id) return { text: t.amount.startsWith("-") ? "To investments" : "From investments", color: "#a8a29e" };
     if (t.transfer_id) {
       const other = data!.items.find((x) => x.transfer_id === t.transfer_id && x.id !== t.id);
       const [from, to] = t.amount.startsWith("-") ? [t, other] : [other, t];
@@ -178,6 +181,17 @@ export function TransactionsModule({ ledger }: { ledger: Ledger }) {
           </select>
         </div>
         {error && <p className={errorBox}>{error}</p>}
+        {notice && (
+          <p role="status" className="flex items-center gap-3 rounded-2xl bg-stone-100 px-4 py-2 text-sm text-stone-600 dark:bg-zinc-800 dark:text-zinc-300">
+            <span className="flex-1">{notice}</span>
+            <a href="/budget/investments" className="font-semibold text-[#c2412f] dark:text-[#ffb3a8]">
+              Open Investments
+            </a>
+            <button type="button" aria-label="Dismiss" className="text-stone-400" onClick={() => setNotice(null)}>
+              ×
+            </button>
+          </p>
+        )}
 
         {data.items.length === 0 ? (
           <div className={`${card} p-8 text-center`}>

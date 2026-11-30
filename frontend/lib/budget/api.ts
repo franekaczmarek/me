@@ -13,6 +13,11 @@ import type {
   Occurrence,
   Recurring,
   RecurringInput,
+  EntryInput,
+  InvestmentDetail,
+  InvestmentInput,
+  NetWorth,
+  Portfolio,
   Loan,
   LoanDetail,
   LoanInput,
@@ -127,6 +132,17 @@ export const budgetApi = {
     api<LoanDetail>(`/budget/loan-overpayments/${id}${query({ today: today() })}`, json("DELETE")),
   simulate: (id: string, date: string, amount: string) =>
     api<LoanSimulation>(`/budget/loans/${id}/simulate${query({ today: today() })}`, json("POST", { date, amount })),
+  investments: (ledgerId: string) => api<Portfolio>(`/budget/ledgers/${ledgerId}/investments${query({ today: today() })}`),
+  investment: (id: string) => api<InvestmentDetail>(`/budget/investments/${id}${query({ today: today() })}`),
+  createInvestment: (ledgerId: string, input: InvestmentInput) =>
+    api<InvestmentDetail>(`/budget/ledgers/${ledgerId}/investments${query({ today: today() })}`, json("POST", input)),
+  updateInvestment: (id: string, input: InvestmentInput) =>
+    api<InvestmentDetail>(`/budget/investments/${id}${query({ today: today() })}`, json("PUT", input)),
+  deleteInvestment: (id: string) => api<void>(`/budget/investments/${id}`, json("DELETE")),
+  addEntry: (id: string, input: EntryInput) =>
+    api<InvestmentDetail>(`/budget/investments/${id}/entries${query({ today: today() })}`, json("POST", input)),
+  deleteEntry: (id: string) => api<InvestmentDetail>(`/budget/investment-entries/${id}${query({ today: today() })}`, json("DELETE")),
+  netWorth: (ledgerId: string) => api<NetWorth>(`/budget/ledgers/${ledgerId}/net-worth${query({ today: today() })}`),
   trend: (ledgerId: string, end: string, months = 12) =>
     api<TrendPoint[]>(`/budget/ledgers/${ledgerId}/trend${query({ end, months })}`),
 };

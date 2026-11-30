@@ -4,7 +4,7 @@ import type { MonthSummary } from "@/lib/budget/types";
 import { accounts, ledger } from "./fixtures";
 import { OverviewModule } from "./OverviewModule";
 
-const budgetApi = vi.hoisted(() => ({ month: vi.fn(), trend: vi.fn(), accounts: vi.fn(), occurrences: vi.fn() }));
+const budgetApi = vi.hoisted(() => ({ month: vi.fn(), trend: vi.fn(), accounts: vi.fn(), occurrences: vi.fn(), netWorth: vi.fn() }));
 vi.mock("@/lib/budget/api", () => ({ budgetApi }));
 vi.mock("@/lib/dates", () => ({ isoDay: () => "2026-03-04" }));
 
@@ -27,6 +27,7 @@ beforeEach(() => {
   budgetApi.month.mockResolvedValue(summary);
   budgetApi.trend.mockResolvedValue([{ month: "2026-03", income: "8450.00", spending: "1300.00" }]);
   budgetApi.accounts.mockResolvedValue(accounts);
+  budgetApi.netWorth.mockResolvedValue({ accounts: "1500.00", investments: "0.00", loans: "0.00", total: "1500.00" });
   budgetApi.occurrences.mockResolvedValue([
     { id: "o1", ledger_id: "l1", recurring_id: "r", due_date: "2026-03-10", amount: "-2500.00", status: "planned", transaction_id: null,
       task_id: null, paid_at: null, name: "Rent", account_id: "a1", category_id: null },
@@ -49,5 +50,14 @@ describe("OverviewModule", () => {
     expect(clean(over.textContent)).toContain("Food200,00 zł over");
     expect(budgetApi.trend).toHaveBeenCalledWith("l1", "2026-03", 12);
     expect(budgetApi.occurrences).toHaveBeenCalledWith("l1", "2026-03-04", expect.any(String)); // isoDay is mocked: the end date isn't meaningful here
+  });
+
+  it("shows the net worth once there are investments or loans", async () => {
+    budgetApi.netWorth.mockResolvedValue({ accounts: "1500.00", investments: "20000.00", loans: "250000.00", total: "-228500.00" });
+    render(<OverviewModule ledger={ledger} />);
+    const tile = await screen.findByRole("region", { name: "Net worth" });
+    expect(clean(tile.textContent)).toContain("-228 500,00 zł");
+    expect(clean(tile.textContent)).toContain("Accounts 1500,00 zł · investments 20 000,00 zł · loans −250 000,00 zł");
+    expect(screen.queryByRole("region", { name: "All accounts" })).not.toBeInTheDocument();
   });
 });

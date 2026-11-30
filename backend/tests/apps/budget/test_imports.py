@@ -232,6 +232,7 @@ def test_upload_finds_own_transfers_and_bills(api: TestClient, fake_db: FakeSupa
     assert (fuel["bill_match"]["occurrence_id"], fuel["category_id"], fuel["source"]) == ("occ-fuel", FOOD, "bill")
     loads = fake_db.requests[6].url.params
     assert (loads["account_id"], loads["and"]) == (f"neq.{ACCOUNT}", "(date.gte.2026-02-20,date.lte.2026-03-17)")
+    assert loads["investment_id"] == "is.null"  # money moved to investments has no other side to find
 
 
 def matched_import() -> dict:

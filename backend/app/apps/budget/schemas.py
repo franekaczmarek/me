@@ -21,7 +21,7 @@ ACCOUNT_COLUMNS = "id,ledger_id,name,kind,currency,opening_balance,owner_id,arch
 CATEGORY_COLUMNS = "id,ledger_id,parent_id,name,kind,color,archived,position"
 SPLIT_COLUMNS = "id,category_id,amount,note,position"
 TRANSACTION_COLUMNS = (
-    "id,ledger_id,account_id,date,amount,description,payee,category_id,paid_by,status,notes,transfer_id,"
+    "id,ledger_id,account_id,date,amount,description,payee,category_id,paid_by,status,notes,transfer_id,investment_id,"
     f"created_by,created_at,share_mode,splits:budget_transaction_splits({SPLIT_COLUMNS}),"
     "shares:budget_transaction_shares(user_id,amount)"
 )
@@ -224,6 +224,8 @@ class Transaction(BaseModel):
     status: Status
     notes: str
     transfer_id: UUID | None
+    #: Money moved to or from this investment (a one-sided transfer, changed under Investments).
+    investment_id: UUID | None = None
     created_by: UUID | None
     created_at: datetime
     splits: list[Split] = []
