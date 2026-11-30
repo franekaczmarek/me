@@ -32,7 +32,7 @@ TASK_DAYS = 45
 
 RECURRING_COLUMNS = (
     "id,ledger_id,name,amount,account_id,category_id,payee,frequency,every,starts_on,ends_on,create_task,"
-    "lead_days,assignee_id,active"
+    "lead_days,assignee_id,active,loan_id"
 )
 OCCURRENCE_COLUMNS = "id,ledger_id,recurring_id,due_date,amount,status,transaction_id,task_id,paid_at"
 OCCURRENCE_WITH_RECURRING = f"{OCCURRENCE_COLUMNS},recurring:budget_recurring({RECURRING_COLUMNS})"
@@ -84,6 +84,8 @@ class Recurring(BaseModel):
     lead_days: int
     assignee_id: UUID | None
     active: bool
+    #: Installments of this loan (changed under Loans, not here).
+    loan_id: UUID | None = None
     #: The next occurrence still to pay (or receive), if any.
     next_due: date | None = None
     #: Unpaid occurrences already due.
@@ -152,7 +154,7 @@ def sync_ledger(db: Supabase, ledger: Ledger, today: date) -> None:
     Writes only when something is missing."""
     horizon = today + timedelta(days=AHEAD_DAYS)
     recurring, existing = parallel(
-        lambda: db.rest("GET", RECURRING, params={"ledger_id": f"eq.{ledger.id}", "active": "eq.true", "select": RECURRING_COLUMNS}),
+        lambda: db.rest("GET", RECURRING, params={"ledger_id": f"eq.{ledger.id}", "active": "eq.true", "select": f"{RECURRING_COLUMNS},schedule"}),
         lambda: db.rest(
             "GET",
             OCCURRENCES,
@@ -162,7 +164,8 @@ def sync_ledger(db: Supabase, ledger: Ledger, today: date) -> None:
     by_id = {r["id"]: r for r in recurring}
     have = {(o["recurring_id"], o["due_date"]) for o in existing}
     missing = [
-        {"ledger_id": str(ledger.id), "recurring_id": r["id"], "due_date": d.isoformat(), "amount": str(r["amount"])}
+        {"ledger_id": str(ledger.id), "recurring_id": r["id"], "due_date": d.isoformat(),
+         "amount": str((r.get("schedule") or {}).get(d.isoformat(), r["amount"]))}
         for r in recurring
         for d in due_dates(r["frequency"], r["every"], date.fromisoformat(r["starts_on"]),
                            date.fromisoformat(r["ends_on"]) if r["ends_on"] else None, today, horizon)
@@ -313,6 +316,11 @@ def check_recurring(db: Supabase, ledger: Ledger, body: RecurringIn) -> None:
     check_person(db, ledger, body.assignee_id, "The reminder's person")
 
 
+def not_a_loan(row: dict[str, Any]) -> None:
+    if row.get("loan_id"):
+        raise HTTPException(status.HTTP_409_CONFLICT, "These are a loan's installments: change them under Loans")
+
+
 def with_next(rows: list[dict[str, Any]], occurrences: list[dict[str, Any]], today: date) -> list[Recurring]:
     result = []
     for r in rows:
@@ -347,7 +355,8 @@ def create_recurring(ledger_id: UUID, body: RecurringIn, db: SupabaseDep, today:
 def replace_recurring(recurring_id: UUID, body: RecurringIn, db: SupabaseDep, today: TodayParam = None) -> Recurring:
     """Changes apply from today on: upcoming unpaid occurrences (and reminders) are made again."""
     day = today or date.today()
-    current = one_or_404(db.rest("GET", RECURRING, params={"id": f"eq.{recurring_id}", "select": "ledger_id"}), "Recurring item")
+    current = one_or_404(db.rest("GET", RECURRING, params={"id": f"eq.{recurring_id}", "select": "ledger_id,loan_id"}), "Recurring item")
+    not_a_loan(current)
     ledger = read_ledger(db, current["ledger_id"])
     check_recurring(db, ledger, body)
     drop_future(db, recurring_id, day)
@@ -359,7 +368,7 @@ def replace_recurring(recurring_id: UUID, body: RecurringIn, db: SupabaseDep, to
 @router.delete("/recurring/{recurring_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_recurring(recurring_id: UUID, db: SupabaseDep, today: TodayParam = None) -> Response:
     """Removes it with its open reminders; payments already recorded stay as transactions."""
-    one_or_404(db.rest("GET", RECURRING, params={"id": f"eq.{recurring_id}", "select": "id"}), "Recurring item")
+    not_a_loan(one_or_404(db.rest("GET", RECURRING, params={"id": f"eq.{recurring_id}", "select": "id,loan_id"}), "Recurring item"))
     open_ = db.rest("GET", OCCURRENCES, params={"recurring_id": f"eq.{recurring_id}", "status": "eq.planned", "select": "id"})
     delete_linked_tasks(db, SOURCE, [o["id"] for o in open_])
     db.rest("DELETE", RECURRING, params={"id": f"eq.{recurring_id}"}, prefer="return=minimal")

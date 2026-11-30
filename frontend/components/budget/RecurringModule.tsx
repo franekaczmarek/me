@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ROUTES } from "@/lib/apps";
 import { budgetApi } from "@/lib/budget/api";
 import { categoryTree } from "@/lib/budget/categories";
 import { formatMoney, fromCents, toCents } from "@/lib/budget/money";
@@ -380,28 +382,36 @@ export function RecurringModule({ ledger }: { ledger: Ledger }) {
             <ul className="flex flex-col">
               {data.recurring.map((r) => {
                 const income = !r.amount.startsWith("-");
+                const rowClass = `flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-stone-50 dark:hover:bg-zinc-800/60 ${r.active ? "" : "opacity-50"}`;
+                const body = (
+                  <>
+                    <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f2c14e]/20">
+                      {r.loan_id ? "🏦" : income ? "💵" : "🧾"}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-stone-800 dark:text-zinc-100">{r.name}</span>
+                      <span className="block truncate text-xs text-stone-500 dark:text-zinc-400">
+                        {describeSchedule(r.frequency, r.every, r.starts_on)}
+                        {r.next_due ? ` · next ${dueLabel(r.next_due, today)}` : r.active ? "" : " · paused"}
+                        {r.overdue > 0 ? ` · ${r.overdue} unpaid` : ""}
+                      </span>
+                    </span>
+                    <span className={`text-sm font-semibold tabular-nums ${income ? incomeText : "text-stone-800 dark:text-zinc-100"}`}>
+                      {formatMoney(r.amount, ledger.currency, { sign: income })}
+                    </span>
+                  </>
+                );
                 return (
                   <li key={r.id}>
-                    <button
-                      type="button"
-                      onClick={() => setPanel({ item: r })}
-                      className={`flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-stone-50 dark:hover:bg-zinc-800/60 ${r.active ? "" : "opacity-50"}`}
-                    >
-                      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f2c14e]/20">
-                        {income ? "💵" : "🧾"}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-stone-800 dark:text-zinc-100">{r.name}</span>
-                        <span className="block truncate text-xs text-stone-500 dark:text-zinc-400">
-                          {describeSchedule(r.frequency, r.every, r.starts_on)}
-                          {r.next_due ? ` · next ${dueLabel(r.next_due, today)}` : r.active ? "" : " · paused"}
-                          {r.overdue > 0 ? ` · ${r.overdue} unpaid` : ""}
-                        </span>
-                      </span>
-                      <span className={`text-sm font-semibold tabular-nums ${income ? incomeText : "text-stone-800 dark:text-zinc-100"}`}>
-                        {formatMoney(r.amount, ledger.currency, { sign: income })}
-                      </span>
-                    </button>
+                    {r.loan_id ? (
+                      <Link href={ROUTES.loans} className={rowClass} title="Loan installments: change them under Loans">
+                        {body}
+                      </Link>
+                    ) : (
+                      <button type="button" onClick={() => setPanel({ item: r })} className={rowClass}>
+                        {body}
+                      </button>
+                    )}
                   </li>
                 );
               })}

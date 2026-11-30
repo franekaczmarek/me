@@ -27,6 +27,7 @@ export const ROUTES = {
   accounts: "/budget/accounts",
   import: "/budget/import",
   categories: "/budget/categories",
+  loans: "/budget/loans",
 } as const;
 
 export const APPS: MeApp[] = [
@@ -64,6 +65,7 @@ export const APPS: MeApp[] = [
       { href: ROUTES.transactions, label: "Transactions" },
       { href: ROUTES.plan, label: "Plan" },
       { href: ROUTES.recurring, label: "Bills & income" },
+      { href: ROUTES.loans, label: "Loans" },
       { href: ROUTES.import, label: "Import" },
       { href: ROUTES.accounts, label: "Accounts" },
       { href: ROUTES.categories, label: "Categories" },

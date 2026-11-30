@@ -13,6 +13,11 @@ import type {
   Occurrence,
   Recurring,
   RecurringInput,
+  Loan,
+  LoanDetail,
+  LoanInput,
+  LoanSimulation,
+  OverpaymentEffect,
   Rule,
   Settlement,
   StatementImport,
@@ -107,6 +112,21 @@ export const budgetApi = {
   rules: (ledgerId: string) => api<Rule[]>(`/budget/ledgers/${ledgerId}/rules`),
   updateRule: (id: string, categoryId: string) => api<Rule>(`/budget/rules/${id}`, json("PATCH", { category_id: categoryId })),
   deleteRule: (id: string) => api<void>(`/budget/rules/${id}`, json("DELETE")),
+  loans: (ledgerId: string) => api<Loan[]>(`/budget/ledgers/${ledgerId}/loans${query({ today: today() })}`),
+  loan: (id: string) => api<LoanDetail>(`/budget/loans/${id}${query({ today: today() })}`),
+  createLoan: (ledgerId: string, input: LoanInput) =>
+    api<LoanDetail>(`/budget/ledgers/${ledgerId}/loans${query({ today: today() })}`, json("POST", input)),
+  updateLoan: (id: string, input: LoanInput) => api<LoanDetail>(`/budget/loans/${id}${query({ today: today() })}`, json("PUT", input)),
+  deleteLoan: (id: string) => api<void>(`/budget/loans/${id}`, json("DELETE")),
+  addRate: (id: string, fromDate: string, rate: string) =>
+    api<LoanDetail>(`/budget/loans/${id}/rates${query({ today: today() })}`, json("POST", { from_date: fromDate, rate })),
+  deleteRate: (id: string) => api<LoanDetail>(`/budget/loan-rates/${id}${query({ today: today() })}`, json("DELETE")),
+  overpay: (id: string, input: { date: string; amount: string; effect: OverpaymentEffect; record: boolean }) =>
+    api<LoanDetail>(`/budget/loans/${id}/overpayments${query({ today: today() })}`, json("POST", input)),
+  deleteOverpayment: (id: string) =>
+    api<LoanDetail>(`/budget/loan-overpayments/${id}${query({ today: today() })}`, json("DELETE")),
+  simulate: (id: string, date: string, amount: string) =>
+    api<LoanSimulation>(`/budget/loans/${id}/simulate${query({ today: today() })}`, json("POST", { date, amount })),
   trend: (ledgerId: string, end: string, months = 12) =>
     api<TrendPoint[]>(`/budget/ledgers/${ledgerId}/trend${query({ end, months })}`),
 };

@@ -119,7 +119,14 @@ export type RecurringInput = {
   active: boolean;
 };
 
-export type Recurring = RecurringInput & { id: string; ledger_id: string; next_due: string | null; overdue: number };
+export type Recurring = RecurringInput & {
+  id: string;
+  ledger_id: string;
+  next_due: string | null;
+  overdue: number;
+  /** Set for a loan's installments (changed under Loans). */
+  loan_id?: string | null;
+};
 
 export type OccurrenceStatus = "planned" | "paid" | "skipped";
 
@@ -239,3 +246,64 @@ export type ConfirmRow = {
 };
 
 export type Rule = { id: string; ledger_id: string; pattern: string; category_id: string; hits: number };
+
+export type LoanKind = "annuity" | "decreasing";
+export type OverpaymentEffect = "shorten" | "lower";
+
+export type LoanInput = {
+  name: string;
+  principal: string;
+  /** Annual rate in percent, e.g. "7.25". */
+  rate: string;
+  kind: LoanKind;
+  /** The first installment's date; its day (1-28) is the payment day. */
+  first_payment: string;
+  months: number;
+  account_id: string;
+  category_id: string | null;
+};
+
+/** A loan with where it stands today (installments assumed paid as scheduled). */
+export type Loan = LoanInput & {
+  id: string;
+  ledger_id: string;
+  balance: string;
+  current_rate: string;
+  paid_installments: number;
+  installments_left: number;
+  interest_paid: string;
+  interest_left: string;
+  total_interest: string;
+  next_date: string | null;
+  next_amount: string | null;
+  end_date: string | null;
+  /** Interest saved by overpayments. */
+  saved: string;
+  overpaid: string;
+};
+
+export type LoanInstallment = {
+  number: number;
+  date: string;
+  amount: string;
+  principal: string;
+  interest: string;
+  balance: string;
+  rate: string;
+};
+
+export type LoanDetail = Loan & {
+  rates: { id: string; from_date: string; rate: string }[];
+  overpayments: { id: string; date: string; amount: string; effect: OverpaymentEffect; transaction_id: string | null }[];
+  schedule: LoanInstallment[];
+};
+
+export type LoanOutcome = {
+  total_interest: string;
+  saved: string;
+  end_date: string | null;
+  installments_left: number;
+  next_amount: string | null;
+};
+
+export type LoanSimulation = Record<OverpaymentEffect, LoanOutcome>;

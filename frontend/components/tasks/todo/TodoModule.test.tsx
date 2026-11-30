@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -335,7 +335,7 @@ describe("TodoModule", () => {
     todoApi.leaderboard.mockResolvedValue({ period: "week", start: TODAY, end: TODAY, people: [] });
     render(<TodoModule />);
     expect(await screen.findByRole("img", { name: "For Julia" })).toBeInTheDocument();
-    expect(todoApi.leaderboard).toHaveBeenCalledWith("week");
+    await waitFor(() => expect(todoApi.leaderboard).toHaveBeenCalledWith("week")); // loads after the feed
     expect(screen.getAllByRole("img", { name: "Shared, for anyone" })).toHaveLength(2);
     expect(screen.getByText("by Julia")).toBeInTheDocument();
     household.current = null;

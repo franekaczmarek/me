@@ -196,3 +196,25 @@ def test_create_validates_the_account(api: TestClient, fake_db: FakeSupabase) ->
     fake_db.reply(200, [])
     body = {"name": "Rent", "amount": "-2500", "account_id": ACCOUNT, "starts_on": "2026-01-10"}
     assert api.post(f"/budget/ledgers/{LEDGER}/recurring", json=body).status_code == 422
+
+
+def test_a_loans_occurrences_take_their_amounts_from_its_schedule() -> None:
+    fake = FakeSupabase()
+    loan = {**REC_ROW, "loan_id": "loan-1", "create_task": False, "ends_on": "2026-05-10",
+            "schedule": {"2026-04-10": "-1812.40", "2026-05-10": "-1810.02"}}
+    fake.reply(200, [loan])
+    fake.reply(200, [{**OCC_ROW, "task_id": None}])
+    fake.reply(201, [])
+    sync_ledger(db_for(fake), Ledger(**LEDGER_ROW), TODAY)
+    inserted = json.loads(fake.requests[2].content)
+    assert [(r["due_date"], r["amount"]) for r in inserted] == [("2026-04-10", "-1812.40"), ("2026-05-10", "-1810.02")]
+    assert fake.requests[0].url.params["select"].endswith(",schedule")
+
+
+def test_a_loans_installments_are_changed_under_loans(api: TestClient, fake_db: FakeSupabase) -> None:
+    fake_db.reply(200, [{"ledger_id": LEDGER, "loan_id": "loan-1"}])
+    body = {"name": "x", "amount": "-1", "account_id": ACCOUNT, "starts_on": "2026-03-10"}
+    response = api.put(f"/budget/recurring/{REC}", json=body)
+    assert (response.status_code, response.json()["detail"]) == (409, "These are a loan's installments: change them under Loans")
+    fake_db.reply(200, [{"id": REC, "loan_id": "loan-1"}])
+    assert api.delete(f"/budget/recurring/{REC}").status_code == 409

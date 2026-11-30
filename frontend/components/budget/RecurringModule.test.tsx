@@ -91,3 +91,12 @@ describe("RecurringModule", () => {
     expect(budgetApi.createRecurring).toHaveBeenCalledWith("l1", expect.objectContaining({ amount: "8450.00", create_task: false }));
   });
 });
+
+describe("RecurringModule with a loan", () => {
+  it("links a loan's installments to Loans instead of editing them", async () => {
+    budgetApi.recurring.mockResolvedValue([{ ...rent, id: "r2", name: "Mortgage", loan_id: "loan1" }]);
+    render(<RecurringModule ledger={ledger} />);
+    const link = await screen.findByRole("link", { name: /Mortgage/ });
+    expect(link).toHaveAttribute("href", "/budget/loans");
+  });
+});
