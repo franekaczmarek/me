@@ -6,6 +6,7 @@ follow the schedule. After any change the upcoming unpaid installments are made 
 installment is spending (in the loan's category); an overpayment can be recorded as spending too.
 """
 
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any, Literal, Self
@@ -18,7 +19,7 @@ from app.apps.budget.loan_schedule import Installment, Overpayment, RateChange, 
 from app.apps.budget.money import Money, to_money
 from app.apps.budget.recurring import OCCURRENCES, RECURRING, SOURCE, TodayParam, drop_future, sync_ledger
 from app.apps.budget.router import ACCOUNTS, CATEGORIES, TRANSACTIONS, read_ledger
-from app.apps.budget.schemas import Ledger
+from app.apps.budget.schemas import LEDGER_COLUMNS, Ledger
 from app.apps.tasks.public import delete_linked_tasks
 from app.core.supabase import Supabase, SupabaseDep, one_or_404, parallel
 
@@ -182,33 +183,54 @@ def row_out(i: Installment) -> Row:
     return Row(number=i.number, date=i.date, amount=i.amount, principal=i.principal, interest=i.interest, balance=i.balance, rate=i.rate)
 
 
-def load(db: Supabase, loan_id: UUID | str) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+LOAN_WITH_CONTEXT = f"{LOAN_COLUMNS},ledger:budget_ledgers({LEDGER_COLUMNS}),recurring:budget_recurring(id,starts_on)"
+RATE_COLUMNS = "id,from_date,rate"
+OVERPAYMENT_COLUMNS = "id,date,amount,effect,transaction_id"
+
+
+@dataclass
+class State:
+    """A loan with everything a change needs, read in one round of parallel calls."""
+
+    loan: dict[str, Any]
+    ledger: Ledger
+    #: The loan's recurring payment (id, starts_on), if made already.
+    recurring: dict[str, Any] | None
+    rates: list[dict[str, Any]]
+    ops: list[dict[str, Any]]
+
+
+def load(db: Supabase, loan_id: UUID | str) -> State:
     loan, rates, ops = parallel(
-        lambda: db.rest("GET", LOANS, params={"id": f"eq.{loan_id}", "select": LOAN_COLUMNS}),
-        lambda: db.rest("GET", RATES, params={"loan_id": f"eq.{loan_id}", "select": "id,from_date,rate", "order": "from_date"}),
-        lambda: db.rest("GET", OVERPAYMENTS, params={"loan_id": f"eq.{loan_id}", "select": "id,date,amount,effect,transaction_id", "order": "date"}),
+        lambda: db.rest("GET", LOANS, params={"id": f"eq.{loan_id}", "select": LOAN_WITH_CONTEXT}),
+        lambda: db.rest("GET", RATES, params={"loan_id": f"eq.{loan_id}", "select": RATE_COLUMNS, "order": "from_date"}),
+        lambda: db.rest("GET", OVERPAYMENTS, params={"loan_id": f"eq.{loan_id}", "select": OVERPAYMENT_COLUMNS, "order": "date"}),
     )
-    return one_or_404(loan, "Loan"), rates, ops
+    row = dict(one_or_404(loan, "Loan"))
+    ledger, recurring = row.pop("ledger"), row.pop("recurring")
+    if isinstance(recurring, list):
+        recurring = recurring[0] if recurring else None
+    return State(row, Ledger(**ledger), recurring, rates, ops)
 
 
-def refresh(db: Supabase, ledger: Ledger, loan: dict[str, Any], rates: list[dict[str, Any]], ops: list[dict[str, Any]], today: date) -> None:
+def refresh(db: Supabase, state: State, today: date) -> None:
     """Points the loan's recurring payment at the current schedule and remakes upcoming installments."""
-    schedule = build(terms_of(loan), changes_of(rates), overpayments_of(ops))
+    loan = state.loan
+    schedule = build(terms_of(loan), changes_of(state.rates), overpayments_of(state.ops))
     upcoming = [i for i in schedule.installments if i.date >= today]
-    found = db.rest("GET", RECURRING, params={"loan_id": f"eq.{loan['id']}", "select": "id,starts_on"})
     fields: dict[str, Any] = {
         "name": loan["name"], "account_id": loan["account_id"], "category_id": loan["category_id"],
         "amount": f"{-(upcoming[0] if upcoming else schedule.installments[-1]).amount:.2f}" if schedule.installments else "-0.01",
         "schedule": {i.date.isoformat(): f"{-i.amount:.2f}" for i in upcoming},
         "ends_on": schedule.end_date.isoformat() if schedule.end_date else None,
     }
-    if found:
-        starts_on = date.fromisoformat(found[0]["starts_on"])
+    if state.recurring:
+        starts_on = date.fromisoformat(str(state.recurring["starts_on"]))
         fields["active"] = bool(upcoming) and schedule.end_date is not None and schedule.end_date >= starts_on
         if not fields["active"]:
             fields["ends_on"] = None
-        drop_future(db, found[0]["id"], today)
-        db.rest("PATCH", RECURRING, params={"id": f"eq.{found[0]['id']}"}, json=fields, prefer="return=minimal")
+        drop_future(db, state.recurring["id"], today)
+        db.rest("PATCH", RECURRING, params={"id": f"eq.{state.recurring['id']}"}, json=fields, prefer="return=minimal")
     else:
         start = upcoming[0].date if upcoming else terms_of(loan).first_payment
         db.rest("POST", RECURRING, json={
@@ -216,7 +238,7 @@ def refresh(db: Supabase, ledger: Ledger, loan: dict[str, Any], rates: list[dict
             "starts_on": start.isoformat(), "create_task": True, "lead_days": 3, "active": bool(upcoming),
             "ends_on": fields["ends_on"] if upcoming else None,
         }, prefer="return=minimal")
-    sync_ledger(db, ledger, today)
+    sync_ledger(db, state.ledger, today)
 
 
 def check_refs(db: Supabase, ledger_id: UUID | str, body: LoanIn) -> None:
@@ -231,11 +253,18 @@ def check_refs(db: Supabase, ledger_id: UUID | str, body: LoanIn) -> None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a spending category of this budget")
 
 
-def detail(db: Supabase, loan_id: UUID | str, today: date) -> LoanDetail:
-    loan, rates, ops = load(db, loan_id)
-    schedule, summary = summarize(terms_of(loan), changes_of(rates), overpayments_of(ops), today)
-    return LoanDetail(**loan_out(loan, schedule, summary, today), rates=rates, overpayments=ops,
+def detail_of(state: State, today: date) -> LoanDetail:
+    """Computed from what's in hand (no new reads)."""
+    rates = sorted(state.rates, key=lambda r: str(r["from_date"]))
+    ops = sorted(state.ops, key=lambda o: str(o["date"]))
+    schedule, summary = summarize(terms_of(state.loan), changes_of(rates), overpayments_of(ops), today)
+    return LoanDetail(**loan_out(state.loan, schedule, summary, today), rates=rates, overpayments=ops,
                       schedule=[row_out(i) for i in schedule.installments])
+
+
+def changed(db: Supabase, state: State, today: date) -> LoanDetail:
+    refresh(db, state, today)
+    return detail_of(state, today)
 
 
 # --- endpoints ------------------------------------------------------------------------------------
@@ -262,27 +291,23 @@ def list_loans(ledger_id: UUID, db: SupabaseDep, today: TodayParam = None) -> li
 @router.post("/ledgers/{ledger_id}/loans", response_model=LoanDetail, status_code=status.HTTP_201_CREATED)
 def create_loan(ledger_id: UUID, body: LoanIn, db: SupabaseDep, today: TodayParam = None) -> LoanDetail:
     day = today or date.today()
-    ledger = read_ledger(db, ledger_id)
-    check_refs(db, ledger_id, body)
+    ledger, _ = parallel(lambda: read_ledger(db, ledger_id), lambda: check_refs(db, ledger_id, body))
     loan = db.rest("POST", LOANS, params={"select": LOAN_COLUMNS}, json={**body.model_dump(mode="json"), "ledger_id": str(ledger_id)})[0]
-    refresh(db, ledger, loan, [], [], day)
-    return detail(db, loan["id"], day)
+    return changed(db, State(loan, ledger, None, [], []), day)
 
 
 @router.get("/loans/{loan_id}", response_model=LoanDetail)
 def read_loan(loan_id: UUID, db: SupabaseDep, today: TodayParam = None) -> LoanDetail:
-    return detail(db, loan_id, today or date.today())
+    return detail_of(load(db, loan_id), today or date.today())
 
 
 @router.put("/loans/{loan_id}", response_model=LoanDetail)
 def replace_loan(loan_id: UUID, body: LoanIn, db: SupabaseDep, today: TodayParam = None) -> LoanDetail:
     day = today or date.today()
-    current, rates, ops = load(db, loan_id)
-    ledger = read_ledger(db, current["ledger_id"])
-    check_refs(db, current["ledger_id"], body)
-    loan = db.rest("PATCH", LOANS, params={"id": f"eq.{loan_id}", "select": LOAN_COLUMNS}, json=body.model_dump(mode="json"))[0]
-    refresh(db, ledger, loan, rates, ops, day)
-    return detail(db, loan_id, day)
+    state = load(db, loan_id)
+    check_refs(db, state.loan["ledger_id"], body)
+    state.loan = db.rest("PATCH", LOANS, params={"id": f"eq.{loan_id}", "select": LOAN_COLUMNS}, json=body.model_dump(mode="json"))[0]
+    return changed(db, state, day)
 
 
 @router.delete("/loans/{loan_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -301,28 +326,26 @@ def delete_loan(loan_id: UUID, db: SupabaseDep) -> Response:
 def add_rate(loan_id: UUID, body: RateIn, db: SupabaseDep, today: TodayParam = None) -> LoanDetail:
     """A new rate from a date (replaces one already set for that date)."""
     day = today or date.today()
-    loan, _, _ = load(db, loan_id)
-    db.rest("POST", RATES, params={"on_conflict": "loan_id,from_date"},
-            json={"ledger_id": loan["ledger_id"], "loan_id": str(loan_id), **body.model_dump(mode="json")},
-            prefer="return=minimal,resolution=merge-duplicates")
-    loan, rates, ops = load(db, loan_id)
-    refresh(db, read_ledger(db, loan["ledger_id"]), loan, rates, ops, day)
-    return detail(db, loan_id, day)
+    state = load(db, loan_id)
+    saved = db.rest("POST", RATES, params={"on_conflict": "loan_id,from_date", "select": RATE_COLUMNS},
+                    json={"ledger_id": state.loan["ledger_id"], "loan_id": str(loan_id), **body.model_dump(mode="json")},
+                    prefer="return=representation,resolution=merge-duplicates")[0]
+    state.rates = [r for r in state.rates if str(r["from_date"]) != str(saved["from_date"])] + [saved]
+    return changed(db, state, day)
 
 
 @router.delete("/loan-rates/{rate_id}", response_model=LoanDetail)
 def delete_rate(rate_id: UUID, db: SupabaseDep, today: TodayParam = None) -> LoanDetail:
     day = today or date.today()
     row = one_or_404(db.rest("DELETE", RATES, params={"id": f"eq.{rate_id}", "select": "loan_id"}), "Rate change")
-    loan, rates, ops = load(db, row["loan_id"])
-    refresh(db, read_ledger(db, loan["ledger_id"]), loan, rates, ops, day)
-    return detail(db, row["loan_id"], day)
+    return changed(db, load(db, row["loan_id"]), day)
 
 
 @router.post("/loans/{loan_id}/overpayments", response_model=LoanDetail, status_code=status.HTTP_201_CREATED)
 def add_overpayment(loan_id: UUID, body: OverpaymentIn, db: SupabaseDep, today: TodayParam = None) -> LoanDetail:
     day = today or date.today()
-    loan, rates, ops = load(db, loan_id)
+    state = load(db, loan_id)
+    loan = state.loan
     transaction_id = None
     if body.record:
         transaction_id = db.rest("POST", TRANSACTIONS, params={"select": "id"}, json={
@@ -330,13 +353,12 @@ def add_overpayment(loan_id: UUID, body: OverpaymentIn, db: SupabaseDep, today: 
             "amount": f"{-body.amount:.2f}", "description": f"Overpayment · {loan['name']}", "category_id": loan["category_id"],
             "status": "actual",
         })[0]["id"]
-    db.rest("POST", OVERPAYMENTS, json={
+    saved = db.rest("POST", OVERPAYMENTS, params={"select": OVERPAYMENT_COLUMNS}, json={
         "ledger_id": loan["ledger_id"], "loan_id": str(loan_id), "date": body.date.isoformat(),
         "amount": f"{body.amount:.2f}", "effect": body.effect, "transaction_id": transaction_id,
-    }, prefer="return=minimal")
-    loan, rates, ops = load(db, loan_id)
-    refresh(db, read_ledger(db, loan["ledger_id"]), loan, rates, ops, day)
-    return detail(db, loan_id, day)
+    })[0]
+    state.ops = [*state.ops, saved]
+    return changed(db, state, day)
 
 
 @router.delete("/loan-overpayments/{overpayment_id}", response_model=LoanDetail)
@@ -344,19 +366,20 @@ def delete_overpayment(overpayment_id: UUID, db: SupabaseDep, today: TodayParam 
     """Removes it, with the spending recorded for it."""
     day = today or date.today()
     row = one_or_404(db.rest("DELETE", OVERPAYMENTS, params={"id": f"eq.{overpayment_id}", "select": "loan_id,transaction_id"}), "Overpayment")
-    if row["transaction_id"]:
-        db.rest("DELETE", TRANSACTIONS, params={"id": f"eq.{row['transaction_id']}"}, prefer="return=minimal")
-    loan, rates, ops = load(db, row["loan_id"])
-    refresh(db, read_ledger(db, loan["ledger_id"]), loan, rates, ops, day)
-    return detail(db, row["loan_id"], day)
+    state, _ = parallel(
+        lambda: load(db, row["loan_id"]),
+        lambda: db.rest("DELETE", TRANSACTIONS, params={"id": f"eq.{row['transaction_id']}"}, prefer="return=minimal")
+        if row["transaction_id"] else None,
+    )
+    return changed(db, state, day)
 
 
 @router.post("/loans/{loan_id}/simulate", response_model=Simulation)
 def simulate(loan_id: UUID, body: SimulateIn, db: SupabaseDep, today: TodayParam = None) -> Simulation:
     """What an overpayment would do, either way (nothing is saved)."""
     day = today or date.today()
-    loan, rates, ops = load(db, loan_id)
-    terms, changes, paid = terms_of(loan), changes_of(rates), overpayments_of(ops)
+    state = load(db, loan_id)
+    terms, changes, paid = terms_of(state.loan), changes_of(state.rates), overpayments_of(state.ops)
     now = build(terms, changes, paid)
 
     def outcome(effect: Effect) -> Outcome:

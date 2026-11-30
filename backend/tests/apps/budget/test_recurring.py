@@ -218,3 +218,21 @@ def test_a_loans_installments_are_changed_under_loans(api: TestClient, fake_db: 
     assert (response.status_code, response.json()["detail"]) == (409, "These are a loan's installments: change them under Loans")
     fake_db.reply(200, [{"id": REC, "loan_id": "loan-1"}])
     assert api.delete(f"/budget/recurring/{REC}").status_code == 409
+
+
+def test_the_launcher_glance_line() -> None:
+    from app.apps.budget.recurring import glance_line
+
+    assert glance_line([], {}, TODAY) == "No bills due this week"
+    bills = [{"ledger_id": LEDGER, "due_date": "2026-03-01", "amount": "-150.00"},
+             {"ledger_id": LEDGER, "due_date": "2026-03-08", "amount": "-2500"}]
+    assert glance_line(bills, {LEDGER: "PLN"}, TODAY) == "1 bill overdue, 1 due this week · 2 650,00 PLN"
+    assert glance_line(bills[1:], {LEDGER: "PLN"}, TODAY) == "1 bill due this week · 2 500,00 PLN"
+
+
+def test_glance_reads_unpaid_bills_of_the_next_week(api: TestClient, fake_db: FakeSupabase) -> None:
+    fake_db.reply(200, [{"ledger_id": LEDGER, "due_date": "2026-03-06", "amount": "-99.99"}])
+    fake_db.reply(200, [{"id": LEDGER, "currency": "PLN"}])
+    assert api.get("/budget/glance", params={"today": "2026-03-04"}).json() == {"line": "1 bill due this week · 99,99 PLN"}
+    params = fake_db.requests[0].url.params
+    assert (params["status"], params["amount"], params["due_date"]) == ("eq.planned", "lt.0", "lte.2026-03-11")

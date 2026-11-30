@@ -12,6 +12,8 @@ export type MeApp = {
   /** Where the app opens: its first tab. */
   href: string;
   tabs: AppTab[];
+  /** Backend path answering {line} for the launcher tile (e.g. bills due), called with ?today=. */
+  glance?: string;
 };
 
 /** Routes of the modules, for links between apps. */
@@ -56,6 +58,7 @@ export const APPS: MeApp[] = [
   },
   {
     id: "budget",
+    glance: "/budget/glance",
     name: "Budget",
     description: "Where your money comes from and goes.",
     icon: "💰",

@@ -13,6 +13,7 @@ import type {
   Occurrence,
   Recurring,
   RecurringInput,
+  TransactionDraft,
   EntryInput,
   InvestmentDetail,
   InvestmentInput,
@@ -142,6 +143,8 @@ export const budgetApi = {
   addEntry: (id: string, input: EntryInput) =>
     api<InvestmentDetail>(`/budget/investments/${id}/entries${query({ today: today() })}`, json("POST", input)),
   deleteEntry: (id: string) => api<InvestmentDetail>(`/budget/investment-entries/${id}${query({ today: today() })}`, json("DELETE")),
+  parse: (ledgerId: string, text: string) =>
+    api<{ transactions: TransactionDraft[]; warnings: string[] }>(`/budget/ledgers/${ledgerId}/parse`, json("POST", { text, today: today() })),
   netWorth: (ledgerId: string) => api<NetWorth>(`/budget/ledgers/${ledgerId}/net-worth${query({ today: today() })}`),
   trend: (ledgerId: string, end: string, months = 12) =>
     api<TrendPoint[]>(`/budget/ledgers/${ledgerId}/trend${query({ end, months })}`),

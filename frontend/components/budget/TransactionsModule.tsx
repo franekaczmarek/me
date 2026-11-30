@@ -7,6 +7,7 @@ import { formatMoney, sumMoney } from "@/lib/budget/money";
 import type { Account, Category, Ledger, Transaction, TransactionInput, TransferInput } from "@/lib/budget/types";
 import { isoDay } from "@/lib/dates";
 import { useHousehold } from "@/lib/useHousehold";
+import { SmartTransactionAdd } from "./SmartTransactionAdd";
 import { TransactionForm } from "./TransactionForm";
 import { TransferForm } from "./TransferForm";
 import { card, errorBox, incomeText, input, primary, secondary } from "./ui";
@@ -152,6 +153,12 @@ export function TransactionsModule({ ledger }: { ledger: Ledger }) {
   return (
     <div className="flex flex-1 flex-col gap-4 md:flex-row">
       <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <SmartTransactionAdd
+          ledger={ledger}
+          accounts={data.accounts}
+          categories={data.categories}
+          onAdded={() => load().catch((e: Error) => setError(e.message))}
+        />
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={primary} onClick={() => setPanel({ mode: "new" })}>
             Add transaction

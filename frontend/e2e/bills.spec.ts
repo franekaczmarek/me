@@ -33,6 +33,10 @@ test("a bill shows up in To-do, and ticking it off there marks it paid in Budget
     await expect(due).toBeVisible();
     await expect(due.getByText("in 3 days")).toBeVisible();
 
+    // The launcher's Budget tile mentions it.
+    await page.goto("/");
+    await expect(page.getByLabel("Budget at a glance")).toContainText(/due this week/);
+
     // The reminder is in today's to-do list; ticking it off pays the bill.
     await page.goto("/tasks/todo");
     const today = page.getByRole("region", { name: /^Today/ });

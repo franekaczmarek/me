@@ -352,3 +352,14 @@ export type Portfolio = { investments: Investment[]; value: string; invested: st
 export type EntryInput = { date: string; kind: InvestmentEntryKind; amount: string; account_id: string | null; note: string };
 
 export type NetWorth = { accounts: string; investments: string; loans: string; total: string };
+
+/** A transaction read from a note by Claude (not saved). Negative amount = money out. */
+export type TransactionDraft = {
+  date: string;
+  amount: string;
+  description: string;
+  payee: string;
+  category_id: string | null;
+  account_id: string;
+  category_source: "rule" | "claude" | null;
+};

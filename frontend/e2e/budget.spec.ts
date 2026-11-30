@@ -113,3 +113,44 @@ test("a user tracks spending, splits a receipt and moves money to savings", asyn
     await cleanUp(api, ledger);
   }
 });
+
+// Quick add: Claude's answer is faked at the network (as for the calendar's quick add); the rest —
+// review, edit, add, the list — runs on the real stack.
+test("a user adds transactions from a note", async ({ page, request }) => {
+  requireTestUser();
+  const tag = `e2e${Date.now()}`;
+  await logIn(page);
+  const api = await apiClient(page, request);
+  const ledger = (await (await api.get("/budget/ledgers")).json()).find((b: { shared: boolean }) => !b.shared).id;
+  const account = await (await api.post(`/budget/ledgers/${ledger}/accounts`, { name: `${tag} wallet` })).json();
+  const day = new Date().toISOString().slice(0, 10);
+  await page.route("**/budget/ledgers/*/parse", (route) =>
+    route.fulfill({
+      json: {
+        transactions: [
+          { date: day, amount: "-54.20", description: `${tag} Biedronka`, payee: "", category_id: null, account_id: account.id, category_source: null },
+          { date: day, amount: "-250.00", description: `${tag} Paliwo`, payee: "", category_id: null, account_id: account.id, category_source: null },
+        ],
+        warnings: [],
+      },
+    }),
+  );
+  try {
+    await page.goto("/budget/transactions");
+    await page.getByLabel("Describe transactions").fill("biedronka 54,20, paliwo 250");
+    await page.getByRole("button", { name: "Read" }).click();
+    const drafts = page.getByRole("list", { name: "Drafts" });
+    await drafts.getByRole("combobox", { name: `Category of ${tag} Biedronka` }).selectOption({ label: "  Groceries" });
+    await drafts.getByRole("checkbox", { name: `Add ${tag} Paliwo` }).uncheck();
+    await page.getByRole("button", { name: "Add 1 transaction" }).click();
+    await expect(drafts).toHaveCount(0);
+    await page.getByLabel("Account filter").selectOption({ label: `${tag} wallet` });
+    await expect(page.getByText(`${tag} Biedronka`)).toBeVisible();
+    await expect(page.getByText("Food › Groceries")).toBeVisible();
+    await expect(page.getByText(`${tag} Paliwo`)).toHaveCount(0);
+  } finally {
+    const txs = await (await api.get(`/budget/ledgers/${ledger}/transactions?account_id=${account.id}&limit=200`)).json();
+    for (const t of txs.items) await api.delete(`/budget/transactions/${t.id}`);
+    await api.delete(`/budget/accounts/${account.id}`);
+  }
+});

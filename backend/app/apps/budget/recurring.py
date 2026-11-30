@@ -439,3 +439,43 @@ def reopen_occurrence(occurrence_id: UUID, db: SupabaseDep, today: TodayParam = 
     else:
         row = occ
     return occurrence(row)
+
+
+# --- launcher glance -------------------------------------------------------------------------------
+
+GLANCE_DAYS = 7
+
+
+class Glance(BaseModel):
+    #: One line for the Budget tile on the launcher.
+    line: str
+
+
+def glance_line(bills: list[dict[str, Any]], currencies: dict[str, str], today: date) -> str:
+    """Unpaid bills (negative occurrences) overdue or due within a week, across the user's budgets."""
+    if not bills:
+        return "No bills due this week"
+    overdue = sum(1 for b in bills if b["due_date"] < today.isoformat())
+    soon = len(bills) - overdue
+    totals: dict[str, Any] = {}
+    for b in bills:
+        currency = currencies.get(b["ledger_id"], "PLN")
+        totals[currency] = totals.get(currency, 0) + abs(to_money(b["amount"]))
+    parts = [f"{overdue} {'bill' if overdue == 1 else 'bills'} overdue"] if overdue else []
+    if soon:
+        parts.append(f"{soon} due this week" if parts else f"{soon} {'bill' if soon == 1 else 'bills'} due this week")
+    amount = " + ".join(money_text(total, currency) for currency, total in totals.items())
+    return f"{', '.join(parts)} · {amount}"
+
+
+@router.get("/glance", response_model=Glance)
+def glance(db: SupabaseDep, today: TodayParam = None) -> Glance:
+    day = today or date.today()
+    bills, ledgers = parallel(
+        lambda: db.rest("GET", OCCURRENCES, params={
+            "status": "eq.planned", "amount": "lt.0", "due_date": f"lte.{day + timedelta(days=GLANCE_DAYS)}",
+            "select": "ledger_id,due_date,amount",
+        }),
+        lambda: db.rest("GET", LEDGERS, params={"select": "id,currency"}),
+    )
+    return Glance(line=glance_line(bills, {l["id"]: l["currency"] for l in ledgers}, day))

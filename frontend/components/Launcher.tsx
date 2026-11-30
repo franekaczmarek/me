@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { APPS } from "@/lib/apps";
 import { darken, lighten, withAlpha } from "@/lib/colors";
+import { isoDay } from "@/lib/dates";
 import { profileApi } from "@/lib/profile";
 
 function greeting(hour: number): string {
@@ -16,6 +18,7 @@ function greeting(hour: number): string {
 // The "Me" home page: a tile per app, with its tabs as shortcuts.
 export function Launcher() {
   const [name, setName] = useState<string | null>(null);
+  const [glances, setGlances] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let current = true;
@@ -23,6 +26,21 @@ export function Launcher() {
       .get()
       .then((p) => current && setName(p.display_name))
       .catch(() => {}); // the greeting just stays without a name
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  // One line per app that has something to tell (e.g. bills due); a failure just leaves it out.
+  useEffect(() => {
+    let current = true;
+    const today = isoDay(new Date());
+    for (const app of APPS) {
+      if (!app.glance) continue;
+      api<{ line: string }>(`${app.glance}?today=${today}`)
+        .then((g) => current && setGlances((all) => ({ ...all, [app.id]: g.line })))
+        .catch(() => {});
+    }
     return () => {
       current = false;
     };
@@ -61,6 +79,11 @@ export function Launcher() {
               </Link>
             </h2>
             <p className="mt-1 text-sm text-stone-500 dark:text-zinc-400">{app.description}</p>
+            {glances[app.id] && (
+              <p aria-label={`${app.name} at a glance`} className="mt-2 text-sm font-medium text-(--label) dark:text-(--label-dark)">
+                {glances[app.id]}
+              </p>
+            )}
             <div className="relative mt-4 flex flex-wrap gap-2">
               {app.tabs.map((tab) => (
                 <Link
