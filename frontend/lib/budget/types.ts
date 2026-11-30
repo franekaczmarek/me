@@ -196,12 +196,18 @@ export type ImportRow = {
   duplicate: boolean;
   /** Suggested category: from a rule (automatic) or Claude (to review). */
   category_id?: string | null;
-  source?: "rule" | "claude" | null;
+  source?: "rule" | "claude" | "bill" | null;
   confidence?: "high" | "medium" | "low" | null;
   /** The merchant a confirmed category is remembered under ("" = none). */
   merchant?: string;
   /** Claude's question when it couldn't tell. */
   question?: string | null;
+  /** Claude thinks it's money moved between own accounts. */
+  own_transfer?: boolean;
+  /** The other side of an own transfer, already in another account. */
+  transfer_match?: { transaction_id: string; account_id: string; account_name: string; date: string; transfer_id: string | null } | null;
+  /** The unpaid bill (or income) it pays. */
+  bill_match?: { occurrence_id: string; name: string; due_date: string; amount: string; category_id: string | null } | null;
 };
 
 export type StatementImport = {
@@ -226,6 +232,10 @@ export type ConfirmRow = {
   description?: string;
   /** Remember the category for the row's merchant. */
   remember?: boolean;
+  /** Import as an own transfer. */
+  as_transfer?: boolean;
+  /** Mark the matched bill paid. */
+  pay_bill?: boolean;
 };
 
 export type Rule = { id: string; ledger_id: string; pattern: string; category_id: string; hits: number };

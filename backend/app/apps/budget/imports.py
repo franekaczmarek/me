@@ -7,7 +7,8 @@ marked as duplicates and not imported again. The statement file itself is not ke
 """
 
 import json
-from datetime import UTC, date, datetime
+import uuid
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -28,6 +29,9 @@ from app.apps.budget.statements import (
     usable,
 )
 from app.apps.budget.categorize import learn, suggest
+from app.apps.budget.matching import BILL_EARLY_DAYS, BillMatch, Row, TransferMatch, lonely, match_bills, match_transfers
+from app.apps.budget.recurring import OCCURRENCES
+from app.apps.tasks.public import set_linked_task_done
 from app.core.claude import OptionalClaudeDep, ask_structured
 from app.core.supabase import Supabase, SupabaseDep, one_or_404, parallel
 
@@ -99,14 +103,20 @@ class ImportRow(BaseModel):
     dedupe_hash: str
     #: Already in the account: not imported again.
     duplicate: bool = False
-    #: Suggested category: from a rule (applied without asking) or from Claude (to review).
+    #: Suggested category: from a rule (applied without asking), Claude (to review) or the bill it pays.
     category_id: UUID | None = None
-    source: Literal["rule", "claude"] | None = None
+    source: Literal["rule", "claude", "bill"] | None = None
     confidence: Literal["high", "medium", "low"] | None = None
     #: The merchant key a confirmed category is remembered under ("" = none).
     merchant: str = ""
     #: Claude's question when it couldn't tell.
     question: str | None = None
+    #: Claude thinks it's money moved between own accounts.
+    own_transfer: bool = False
+    #: The other side of an own transfer, already in another account.
+    transfer_match: TransferMatch | None = None
+    #: The unpaid bill (or income) it pays.
+    bill_match: BillMatch | None = None
 
 
 class ImportOut(BaseModel):
@@ -132,6 +142,10 @@ class ConfirmRow(BaseModel):
     category_id: UUID | None = None
     #: Remember the category for the row's merchant.
     remember: bool = True
+    #: Import as an own transfer (default: when matched or Claude thinks so).
+    as_transfer: bool | None = None
+    #: Mark the matched bill paid with this transaction.
+    pay_bill: bool = True
     description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
 
 
@@ -175,6 +189,43 @@ def find_layout(db: Supabase, claude: Any, ledger_id: UUID, rows: list[list[str]
         prefer="return=minimal,resolution=merge-duplicates",
     )
     return mapping, layout.bank[:60]
+
+
+def add_matches(db: Supabase, ledger_id: UUID, account_id: UUID, rows: list[ImportRow]) -> list[ImportRow]:
+    """Links new rows to own transfers already in other accounts and to unpaid bills of this account."""
+    fresh = [r for r in rows if not r.duplicate]
+    if not fresh:
+        return rows
+    start = min(r.date for r in fresh) - timedelta(days=BILL_EARLY_DAYS)
+    end = max(r.date for r in fresh) + timedelta(days=BILL_EARLY_DAYS)
+    candidates, accounts, occurrences = parallel(
+        lambda: db.rest("GET", TRANSACTIONS, params={
+            "ledger_id": f"eq.{ledger_id}", "account_id": f"neq.{account_id}", "status": "eq.actual",
+            "and": f"(date.gte.{start},date.lte.{end})", "select": "id,account_id,date,amount,transfer_id",
+        }),
+        lambda: db.rest("GET", ACCOUNTS, params={"ledger_id": f"eq.{ledger_id}", "select": "id,name"}),
+        lambda: db.rest("GET", OCCURRENCES, params={
+            "ledger_id": f"eq.{ledger_id}", "status": "eq.planned", "and": f"(due_date.gte.{start},due_date.lte.{end})",
+            "select": "id,due_date,amount,recurring:budget_recurring(name,category_id,account_id)",
+        }),
+    )
+    names = {a["id"]: a["name"] for a in accounts}
+    plain = [Row(r.index, r.date, r.amount) for r in fresh]
+    transfers = match_transfers(plain, lonely(candidates), names)
+    own = [o for o in occurrences if (o.get("recurring") or {}).get("account_id") == str(account_id)]
+    bills = match_bills([p for p in plain if p.index not in transfers], own)
+    result = []
+    for r in rows:
+        update: dict[str, Any] = {}
+        if r.index in transfers:
+            update = {"transfer_match": transfers[r.index], "category_id": None, "source": None, "question": None}
+        elif r.index in bills:
+            bill = bills[r.index]
+            update = {"bill_match": bill, "own_transfer": False}
+            if r.category_id is None and bill.category_id:
+                update |= {"category_id": UUID(bill.category_id), "source": "bill", "question": None}
+        result.append(r.model_copy(update=update) if update else r)
+    return result
 
 
 def existing_hashes(db: Supabase, account_id: UUID, hashes: list[str]) -> set[str]:
@@ -224,6 +275,7 @@ def upload_statement(
     except HTTPException as exc:
         suggestions, warning = {}, f"No category suggestions this time: {exc.detail}"
     rows = [r.model_copy(update=suggestions[r.index].model_dump()) if r.index in suggestions else r for r in rows]
+    rows = add_matches(db, ledger_id, account_id, rows)
     created = db.rest(
         "POST",
         IMPORTS,
@@ -259,29 +311,53 @@ def confirm_import(import_id: UUID, body: ConfirmIn, db: SupabaseDep) -> Any:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose categories of this budget")
     new = []
     learned: dict[str, str] = {}
+    join: dict[str, str] = {}  # matched transaction id → transfer id, for the other side
+    pays: dict[str, tuple[str, date]] = {}  # dedupe hash → (occurrence id, day)
     for row in current.rows:
         choice = choices.get(row.index, ConfirmRow(index=row.index))
         if row.duplicate or not choice.include:
             continue
+        transfer = choice.as_transfer if choice.as_transfer is not None else bool(row.transfer_match or row.own_transfer)
         category = choice.category_id if "category_id" in choice.model_fields_set else row.category_id
+        transfer_id = None
+        if transfer:
+            category = None
+            match = row.transfer_match
+            transfer_id = (match.transfer_id if match and match.transfer_id else None) or str(uuid.uuid4())
+            if match and not match.transfer_id:
+                join[match.transaction_id] = transfer_id
+        elif row.bill_match and choice.pay_bill:
+            pays[row.dedupe_hash] = (row.bill_match.occurrence_id, row.date)
         if category and row.merchant and choice.remember and not (row.source == "rule" and category == row.category_id):
             learned[row.merchant] = str(category)
         new.append({
             "ledger_id": str(current.ledger_id), "account_id": str(current.account_id), "date": row.date.isoformat(),
             "amount": f"{row.amount:.2f}", "description": choice.description if choice.description is not None else row.description,
             "payee": row.payee, "category_id": str(category) if category else None, "status": "actual",
-            "import_id": str(import_id), "dedupe_hash": row.dedupe_hash,
+            "import_id": str(import_id), "dedupe_hash": row.dedupe_hash, "transfer_id": transfer_id,
         })
-    inserted = 0
+    ids: dict[str, str] = {}
     for start in range(0, len(new), 500):
         saved = db.rest(
             "POST",
             TRANSACTIONS,
-            params={"on_conflict": "account_id,dedupe_hash", "select": "id"},
+            params={"on_conflict": "account_id,dedupe_hash", "select": "id,dedupe_hash"},
             json=new[start : start + 500],
             prefer="return=representation,resolution=ignore-duplicates",
         )
-        inserted += len(saved)
+        ids |= {s["dedupe_hash"]: s["id"] for s in saved}
+    inserted = len(ids)
+    # The other side of each newly joined transfer; bills paid by the new transactions.
+    for transaction_id, transfer_id in join.items():
+        db.rest("PATCH", TRANSACTIONS, params={"id": f"eq.{transaction_id}", "transfer_id": "is.null"},
+                json={"transfer_id": transfer_id, "category_id": None}, prefer="return=minimal")
+    for dedupe_hash, (occurrence_id, day) in pays.items():
+        if dedupe_hash not in ids:
+            continue
+        paid = db.rest("PATCH", OCCURRENCES, params={"id": f"eq.{occurrence_id}", "status": "eq.planned", "select": "id"},
+                       json={"status": "paid", "transaction_id": ids[dedupe_hash], "paid_at": datetime.now(UTC).isoformat()})
+        if paid:
+            set_linked_task_done(db, "budget", occurrence_id, True, day)
     learn(db, current.ledger_id, learned)
     return db.rest(
         "PATCH",

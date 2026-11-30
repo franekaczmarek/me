@@ -57,9 +57,9 @@ describe("ImportModule", () => {
     await user.selectOptions(within(region).getByRole("combobox", { name: "Category of BIEDRONKA" }), "groc");
     await user.click(within(region).getByRole("button", { name: "Import 1 transaction" }));
     expect(budgetApi.confirmImport).toHaveBeenCalledWith("i1", [
-      { index: 0, include: true, category_id: "groc", remember: true },
-      { index: 1, include: false, category_id: null, remember: true },
-      { index: 2, include: false, category_id: null, remember: true },
+      { index: 0, include: true, category_id: "groc", remember: true, as_transfer: false, pay_bill: false },
+      { index: 1, include: false, category_id: null, remember: true, as_transfer: false, pay_bill: false },
+      { index: 2, include: false, category_id: null, remember: true, as_transfer: false, pay_bill: false },
     ]);
     expect(await screen.findByRole("region", { name: "Import finished" })).toHaveTextContent("Imported 1 transaction into Main account");
   });
@@ -95,7 +95,36 @@ describe("ImportModule", () => {
     await user.click(within(region).getByLabelText(/Remember “acme”/));
     await user.click(within(region).getByRole("button", { name: "Import 2 transactions" }));
     expect(budgetApi.confirmImport).toHaveBeenCalledWith("i1", expect.arrayContaining([
-      { index: 2, include: true, category_id: "salary", remember: false },
+      { index: 2, include: true, category_id: "salary", remember: false, as_transfer: false, pay_bill: false },
+    ]));
+  });
+
+  it("offers own transfers and bill payments, which can be turned off", async () => {
+    budgetApi.uploadStatement.mockResolvedValue({
+      ...review,
+      rows: [
+        { ...review.rows[0], bill_match: { occurrence_id: "o1", name: "Groceries box", due_date: "2026-03-03", amount: "-54.20", category_id: "groc" },
+          category_id: "groc", source: "bill" },
+        review.rows[1],
+        { ...review.rows[2], transfer_match: { transaction_id: "x1", account_id: "a2", account_name: "Savings", date: "2026-03-05", transfer_id: null } },
+      ],
+    });
+    const { user } = await readFile();
+    const region = await screen.findByRole("region", { name: "Review import" });
+    expect(within(region).getByText("From the bill")).toBeInTheDocument();
+    const bill = within(region).getByLabelText(/Pays Groceries box \(due 3 Mar\)/);
+    expect(bill).toBeChecked();
+    const transfer = within(region).getByLabelText(/Transfer from Savings \(5 Mar\)/);
+    expect(transfer).toBeChecked();
+    expect(within(region).getByText("Not spending or income")).toBeInTheDocument();
+    expect(within(region).queryByRole("combobox", { name: "Category of WYNAGRODZENIE" })).not.toBeInTheDocument();
+    await user.click(bill);
+    await user.click(transfer);
+    expect(within(region).getByRole("combobox", { name: "Category of WYNAGRODZENIE" })).toBeInTheDocument();
+    await user.click(within(region).getByRole("button", { name: "Import 2 transactions" }));
+    expect(budgetApi.confirmImport).toHaveBeenCalledWith("i1", expect.arrayContaining([
+      expect.objectContaining({ index: 0, pay_bill: false }),
+      expect.objectContaining({ index: 2, as_transfer: false }),
     ]));
   });
 });

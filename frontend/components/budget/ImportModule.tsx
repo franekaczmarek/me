@@ -9,7 +9,8 @@ import { formatMoney } from "@/lib/budget/money";
 import type { Account, Category, Ledger, StatementImport } from "@/lib/budget/types";
 import { card, errorBox, incomeText, input, label, primary, secondary, textButton } from "./ui";
 
-type Choice = { include: boolean; category_id: string; remember: boolean };
+type Choice = { include: boolean; category_id: string; remember: boolean; transfer: boolean; payBill: boolean };
+const SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 function CategoryPicker({ categories, value, onChange, income, name }: {
@@ -77,7 +78,16 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
       setCurrent(result);
       setChoices(
         Object.fromEntries(
-          result.rows.map((r) => [r.index, { include: !r.duplicate, category_id: r.category_id ?? "", remember: true }]),
+          result.rows.map((r) => [
+            r.index,
+            {
+              include: !r.duplicate,
+              category_id: r.category_id ?? "",
+              remember: true,
+              transfer: !!(r.transfer_match || r.own_transfer),
+              payBill: !!r.bill_match,
+            },
+          ]),
         ),
       );
     } catch (err) {
@@ -99,6 +109,8 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
           include: choices[r.index]?.include ?? false,
           category_id: choices[r.index]?.category_id || null,
           remember: choices[r.index]?.remember ?? true,
+          as_transfer: choices[r.index]?.transfer ?? false,
+          pay_bill: choices[r.index]?.payBill ?? false,
         })),
       );
       setCurrent(done);
@@ -145,7 +157,9 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
 
   if (current) {
     const duplicates = current.rows.filter((r) => r.duplicate).length;
-    const questions = current.rows.filter((r) => !r.duplicate && r.question && !choices[r.index]?.category_id).length;
+    const questions = current.rows.filter(
+      (r) => !r.duplicate && r.question && !choices[r.index]?.category_id && !choices[r.index]?.transfer,
+    ).length;
     return (
       <section aria-label="Review import" className={`${card} flex flex-col gap-4 p-5`}>
         <header className="flex flex-wrap items-baseline justify-between gap-3">
@@ -196,11 +210,28 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
                   </span>
                   {r.payee && <span className="block truncate text-xs text-stone-500 dark:text-zinc-400">{r.description}</span>}
                   {r.duplicate && <span className="text-xs font-medium text-stone-500">Already imported</span>}
-                  {!r.duplicate && r.question && (
+                  {!r.duplicate && r.question && !choice?.transfer && (
                     <span className="block text-xs font-medium text-[#c2412f] dark:text-[#ffb3a8]">{r.question}</span>
                   )}
+                  {!r.duplicate && (r.transfer_match || r.own_transfer) && (
+                    <label className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-600 dark:text-zinc-300">
+                      <input type="checkbox" checked={!!choice?.transfer} onChange={(e) => set(r.index, { transfer: e.target.checked })} />⇄{" "}
+                      {r.transfer_match
+                        ? `Transfer ${income ? "from" : "to"} ${r.transfer_match.account_name} (${SHORT.format(new Date(`${r.transfer_match.date}T12:00:00`))})`
+                        : "Transfer between your accounts"}
+                    </label>
+                  )}
+                  {!r.duplicate && r.bill_match && !choice?.transfer && (
+                    <label className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-600 dark:text-zinc-300">
+                      <input type="checkbox" checked={!!choice?.payBill} onChange={(e) => set(r.index, { payBill: e.target.checked })} />🧾{" "}
+                      {income ? "Receives" : "Pays"} {r.bill_match.name} (due {SHORT.format(new Date(`${r.bill_match.due_date}T12:00:00`))})
+                    </label>
+                  )}
                 </span>
-                {!r.duplicate && (
+                {!r.duplicate && choice?.transfer && (
+                  <span className="w-60 shrink-0 text-xs text-stone-500 dark:text-zinc-400">Not spending or income</span>
+                )}
+                {!r.duplicate && !choice?.transfer && (
                   <span className="flex w-60 shrink-0 flex-col gap-1">
                     <CategoryPicker
                       name={`Category of ${r.description || r.payee}`}
@@ -214,7 +245,9 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
                         {choice?.category_id && choice.category_id === r.category_id
                           ? r.source === "rule"
                             ? "From your rule"
-                            : `Claude's ${r.confidence === "low" ? "guess" : "suggestion"}`
+                            : r.source === "bill"
+                              ? "From the bill"
+                              : `Claude's ${r.confidence === "low" ? "guess" : "suggestion"}`
                           : ""}
                       </span>
                       {r.merchant && choice?.category_id && !(r.source === "rule" && choice.category_id === r.category_id) && (

@@ -107,3 +107,10 @@ def test_a_rule_of_the_wrong_kind_is_not_applied() -> None:
     fake.reply(200, CATEGORIES)
     fake.reply(200, [{"pattern": "acme", "category_id": GROC, "hits": 1}])
     assert suggest(db_for(fake), None, LEDGER, [row(0, "ACME REFUND", "20.00")]) == {}
+
+
+def test_claude_can_say_its_an_own_transfer() -> None:
+    texts = {0: (text_of("PRZELEW WŁASNY NA OSZCZĘDNOŚCI", ""), False)}
+    answer = ClaudeAnswer(rows=[{"index": 0, "category_id": GROC, "confidence": "high", "merchant": "", "question": "x?", "own_transfer": True}])
+    result = check_answer(answer, texts, CATEGORIES)[0]
+    assert (result.own_transfer, result.category_id, result.question) == (True, None, None)

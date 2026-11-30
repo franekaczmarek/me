@@ -91,6 +91,8 @@ def test_live_claude_reads_each_banks_layout(bank: str) -> None:
 
 def test_categories_are_suggested_then_learned_as_rules(api: TestClient, supa: Supa, account: dict, claude: FakeClaude, tag: str) -> None:
     cats = {c["name"]: c["id"] for c in api.get(f"/budget/ledgers/{account['ledger']}/categories").json()}
+    for pattern in ("biedronka", "anna nowak wynajem", "acme", "netflix"):  # left over by an interrupted run
+        supa.rest("DELETE", "budget_rules", params={"ledger_id": f"eq.{account['ledger']}", "pattern": f"eq.{pattern}"})
     claude.reply_next({**MAPPINGS["pko"].model_dump(), "bank": "PKO BP"})
     claude.reply_next({"rows": [
         {"index": 0, "category_id": cats["Groceries"], "confidence": "high", "merchant": "biedronka", "question": None},
@@ -147,3 +149,45 @@ def test_live_claude_categorises_polish_transactions(api: TestClient, supa: Supa
     assert (got[0], got[1], got[2], got[3]) == ("Groceries", "Fuel", "Salary", "Subscriptions")
     assert result[0].merchant == "biedronka"
     assert result[4].question  # a transfer to a person: Claude asks what it was
+
+
+MBANK = (Path(__file__).parents[1] / "apps" / "budget" / "statements" / "mbank.csv").read_bytes()
+MBANK_PRINT = fingerprint(read_table(decode(MBANK))[8])
+
+
+def test_imports_join_own_transfers_and_pay_bills(api: TestClient, supa: Supa, account: dict, claude: FakeClaude, tag: str) -> None:
+    claude.reply({"rows": []})  # no category suggestions: nothing is learned
+    ledger = account["ledger"]
+    supa.rest("DELETE", "budget_import_profiles", params={"ledger_id": f"eq.{ledger}", "fingerprint": f"eq.{MBANK_PRINT}"})
+    supa.rest("POST", "budget_import_profiles", json={
+        "ledger_id": ledger, "fingerprint": MBANK_PRINT, "bank": "mBank", "header": [], "mapping": MAPPINGS["mbank"].model_dump(),
+    })
+    savings = api.post(f"/budget/ledgers/{ledger}/accounts", json={"name": f"{tag} savings"}).json()
+    other_side = api.post(f"/budget/ledgers/{ledger}/transactions", json={
+        "account_id": savings["id"], "date": "2026-03-06", "amount": "1000", "description": f"{tag} from main",
+    }).json()
+    fuel = api.post(f"/budget/ledgers/{ledger}/recurring", params={"today": "2026-02-20"}, json={
+        "name": f"{tag} fuel", "amount": "-245", "account_id": account["id"], "starts_on": "2026-03-04", "ends_on": "2026-03-04",
+    }).json()
+    try:
+        upload = api.post(f"/budget/ledgers/{ledger}/imports", data={"account_id": account["id"]},
+                          files={"file": ("mbank.csv", MBANK, "text/csv")}).json()
+        rows = {r["description"]: r for r in upload["rows"]}
+        assert rows["PRZELEW WŁASNY NA OSZCZĘDNOŚCI"]["transfer_match"]["transaction_id"] == other_side["id"]
+        assert rows["ORLEN STACJA NR 432 WARSZAWA"]["bill_match"]["name"] == f"{tag} fuel"
+        api.post(f"/budget/imports/{upload['id']}/confirm", json={})
+
+        page = api.get(f"/budget/ledgers/{ledger}/transactions", params={"account_id": account["id"], "limit": 200}).json()["items"]
+        moved = next(t for t in page if t["description"].startswith("PRZELEW WŁASNY"))
+        joined = api.get(f"/budget/ledgers/{ledger}/transactions", params={"account_id": savings["id"]}).json()["items"][0]
+        assert moved["transfer_id"] and moved["transfer_id"] == joined["transfer_id"]
+        orlen = next(t for t in page if t["description"].startswith("ORLEN"))
+        occurrence = api.get(f"/budget/ledgers/{ledger}/occurrences", params={"start": "2026-03-01", "end": "2026-03-31"}).json()
+        paid = next(o for o in occurrence if o["recurring_id"] == fuel["id"])
+        assert (paid["status"], paid["transaction_id"]) == ("paid", orlen["id"])
+    finally:
+        api.delete(f"/budget/recurring/{fuel['id']}")
+        for t in api.get(f"/budget/ledgers/{ledger}/transactions", params={"account_id": savings["id"]}).json()["items"]:
+            api.delete(f"/budget/transactions/{t['id']}")
+        api.delete(f"/budget/accounts/{savings['id']}")
+        supa.rest("DELETE", "budget_import_profiles", params={"ledger_id": f"eq.{ledger}", "fingerprint": f"eq.{MBANK_PRINT}"})
