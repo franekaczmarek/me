@@ -191,3 +191,19 @@ def test_imports_join_own_transfers_and_pay_bills(api: TestClient, supa: Supa, a
             api.delete(f"/budget/transactions/{t['id']}")
         api.delete(f"/budget/accounts/{savings['id']}")
         supa.rest("DELETE", "budget_import_profiles", params={"ledger_id": f"eq.{ledger}", "fingerprint": f"eq.{MBANK_PRINT}"})
+
+
+@pytest.mark.skipif(
+    not (os.environ.get("RUN_CLAUDE_TESTS") == "1" and get_settings().anthropic_api_key),
+    reason="Live Claude test: set RUN_CLAUDE_TESTS=1 and ANTHROPIC_API_KEY (costs money)",
+)
+def test_live_claude_reads_a_pdf_statement() -> None:
+    from app.apps.budget.pdf_statements import read_pdf
+    from tests.apps.budget.pdf_fixture import statement_pdf
+
+    answer, rows, skipped, warning = read_pdf(get_claude(user=None), statement_pdf())  # type: ignore[arg-type]
+    assert [(str(r.date), str(r.amount)) for r in rows] == [
+        ("2026-03-02", "-54.20"), ("2026-03-04", "-2500.00"), ("2026-03-05", "8450.00"), ("2026-03-08", "-89.99"),
+    ]
+    assert (skipped, warning) == (0, None)  # the balances add up
+    assert "BIEDRONKA" in rows[0].description.upper()

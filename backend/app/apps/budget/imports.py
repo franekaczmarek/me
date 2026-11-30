@@ -1,4 +1,5 @@
-"""Importing a bank statement CSV into an account: upload → review → confirm.
+"""Importing a bank statement (CSV, or PDF read by Claude: `pdf_statements.py`) into an account:
+upload → review → confirm.
 
 The file's layout (which column is the date, the amount, …) comes from a remembered profile for the
 bank's header, or else from Claude (one call on the header and a sample of rows, effort low), which is
@@ -30,6 +31,7 @@ from app.apps.budget.statements import (
 )
 from app.apps.budget.categorize import learn, suggest
 from app.apps.budget.matching import BILL_EARLY_DAYS, BillMatch, Row, TransferMatch, lonely, match_bills, match_transfers
+from app.apps.budget.pdf_statements import MAX_PDF_BYTES, is_pdf, read_pdf
 from app.apps.budget.recurring import OCCURRENCES
 from app.apps.tasks.public import set_linked_task_done
 from app.core.claude import OptionalClaudeDep, ask_structured
@@ -246,9 +248,10 @@ def upload_statement(
     account_id: Annotated[UUID, Form()],
 ) -> ImportOut:
     """Reads a statement into rows to review (nothing is added to the budget yet)."""
-    data = file.file.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "The file is too big (2 MB at most).")
+    data = file.file.read(MAX_PDF_BYTES + 1)
+    pdf = is_pdf(data, file.filename or "")
+    if len(data) > (MAX_PDF_BYTES if pdf else MAX_BYTES):
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, f"The file is too big ({10 if pdf else 2} MB at most).")
     if not data.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The file is empty.")
     _, account = parallel(
@@ -257,11 +260,23 @@ def upload_statement(
     )
     if not account:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose an account of this budget")
-    table = read_table(decode(data))
-    if len(table) < 2:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This file couldn't be read as a bank statement.")
-    mapping, bank = find_layout(db, claude, ledger_id, table)
-    parsed, skipped = apply_mapping(table, mapping)
+    notes: list[str] = []
+    if pdf:
+        if data.lstrip()[:5] != b"%PDF-":
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This PDF couldn't be read.")
+        if claude is None:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Reading PDF statements needs Claude, which isn't set up.")
+        answer, parsed, skipped, pdf_warning = read_pdf(claude, data)
+        if not parsed:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "No transactions were found in this PDF.")
+        bank = (answer.bank.strip() or "PDF")[:60]
+        notes += [pdf_warning] if pdf_warning else []
+    else:
+        table = read_table(decode(data))
+        if len(table) < 2:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "This file couldn't be read as a bank statement.")
+        mapping, bank = find_layout(db, claude, ledger_id, table)
+        parsed, skipped = apply_mapping(table, mapping)
     hashes = dedupe_hashes(parsed)
     already = existing_hashes(db, account_id, hashes)
     rows = [
@@ -269,11 +284,11 @@ def upload_statement(
                   dedupe_hash=h, duplicate=h in already)
         for r, h in zip(parsed, hashes, strict=True)
     ]
-    warning = None
     try:
         suggestions = suggest(db, claude, ledger_id, [r.model_dump(mode="json") for r in rows])
     except HTTPException as exc:
-        suggestions, warning = {}, f"No category suggestions this time: {exc.detail}"
+        suggestions = {}
+        notes.append(f"No category suggestions this time: {exc.detail}")
     rows = [r.model_copy(update=suggestions[r.index].model_dump()) if r.index in suggestions else r for r in rows]
     rows = add_matches(db, ledger_id, account_id, rows)
     created = db.rest(
@@ -283,7 +298,7 @@ def upload_statement(
         json={"ledger_id": str(ledger_id), "account_id": str(account_id), "file_name": (file.filename or "")[:200],
               "bank": bank, "rows": [r.model_dump(mode="json") for r in rows], "skipped": skipped},
     )[0]
-    return ImportOut(**created, warning=warning)
+    return ImportOut(**created, warning=" ".join(notes) or None)
 
 
 @router.get("/ledgers/{ledger_id}/imports", response_model=list[ImportOut])

@@ -56,7 +56,7 @@ def ask_structured[T: BaseModel](
     client: anthropic.Anthropic,
     *,
     system: str,
-    content: str,
+    content: str | list[dict[str, Any]],
     schema: dict[str, Any],
     model: type[T],
     effort: str,

@@ -275,3 +275,61 @@ def test_matches_can_be_turned_off(api: TestClient, fake_db: FakeSupabase) -> No
     saved = json.loads(fake_db.requests[1].content)
     assert [r["transfer_id"] for r in saved] == [None, None, None]
     assert [r.method for r in fake_db.requests] == ["GET", "POST", "PATCH"]  # nothing joined or paid
+
+
+def upload_pdf(api: TestClient, data: bytes, name: str = "wyciag.pdf"):
+    return api.post(f"/budget/ledgers/{LEDGER}/imports", data={"account_id": ACCOUNT}, files={"file": (name, data, "application/pdf")})
+
+
+PDF_ANSWER = {
+    "bank": "Bank Testowy", "opening_balance": "1000.00", "closing_balance": "6805.81",
+    "transactions": [
+        {"date": "2026-03-02", "amount": "-54.20", "description": "BIEDRONKA 1234 KRAKOW", "payee": ""},
+        {"date": "2026-03-04", "amount": "-2500.00", "description": "Przelew wynajem", "payee": "ANNA NOWAK"},
+        {"date": "2026-03-05", "amount": "8450.00", "description": "Wynagrodzenie 02/2026", "payee": "ACME"},
+    ],
+}
+
+
+def test_a_pdf_is_read_by_claude_and_checked(api: TestClient, fake_db: FakeSupabase, claude: FakeClaude) -> None:
+    from tests.apps.budget.pdf_fixture import statement_pdf
+
+    fake_db.reply(200, [LEDGER_ROW])
+    fake_db.reply(200, [{"id": ACCOUNT}])
+    fake_db.reply(200, [])  # nothing imported before
+    fake_db.reply(200, [])  # categories
+    fake_db.reply(200, [])  # rules
+    no_matches(fake_db)
+    fake_db.reply_with(echo_import)
+    claude.reply_next(PDF_ANSWER)  # Netflix is missing: the balances don't add up
+    body = upload_pdf(api, statement_pdf()).json()
+    assert (body["bank"], len(body["rows"]), body["rows"][2]["payee"]) == ("Bank Testowy", 3, "ACME")
+    assert "add up to 5895.80" in body["warning"]
+    document = claude.calls[0]["messages"][0]["content"][0]
+    assert (document["type"], document["source"]["media_type"]) == ("document", "application/pdf")
+    assert claude.calls[0]["output_config"]["effort"] == "low"
+
+
+def test_pdf_problems(api: TestClient, fake_db: FakeSupabase, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core.config import get_settings
+    from tests.apps.budget.pdf_fixture import statement_pdf
+
+    for _ in range(2):
+        fake_db.reply(200, [LEDGER_ROW])
+        fake_db.reply(200, [{"id": ACCOUNT}])
+    broken = upload_pdf(api, b"<html>not a pdf</html>")
+    assert (broken.status_code, broken.json()["detail"]) == (422, "This PDF couldn't be read.")
+    monkeypatch.setattr(get_settings(), "anthropic_api_key", "")
+    assert upload_pdf(api, statement_pdf()).status_code == 503
+    too_big = upload_pdf(api, b"%PDF-" + b"0" * (10 * 1024 * 1024))
+    assert too_big.status_code == 413
+
+
+def test_a_pdf_without_transactions(api: TestClient, fake_db: FakeSupabase, claude: FakeClaude) -> None:
+    from tests.apps.budget.pdf_fixture import statement_pdf
+
+    fake_db.reply(200, [LEDGER_ROW])
+    fake_db.reply(200, [{"id": ACCOUNT}])
+    claude.reply({**PDF_ANSWER, "transactions": []})
+    response = upload_pdf(api, statement_pdf())
+    assert (response.status_code, response.json()["detail"]) == (422, "No transactions were found in this PDF.")

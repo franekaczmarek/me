@@ -38,7 +38,7 @@ function CategoryPicker({ categories, value, onChange, income, name }: {
   );
 }
 
-// Budget → Import: a bank statement CSV → rows to review → transactions.
+// Budget → Import: a bank statement (CSV, or PDF read by Claude) → rows to review → transactions.
 export function ImportModule({ ledger }: { ledger: Ledger }) {
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -183,7 +183,11 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
           </div>
         </header>
         {error && <p className={errorBox}>{error}</p>}
-        {current.warning && <p className="text-xs text-stone-500 dark:text-zinc-400">{current.warning}</p>}
+        {current.warning && (
+          <p role="status" className="rounded-2xl bg-[#f2c14e]/15 px-4 py-2 text-sm text-[#6b4f00] dark:text-[#f5d77a]">
+            {current.warning}
+          </p>
+        )}
         {questions > 0 && (
           <p className="text-sm text-stone-600 dark:text-zinc-300">
             Claude has {questions} {questions === 1 ? "question" : "questions"}: pick a category where asked. Your choices are
@@ -280,8 +284,8 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
         <div>
           <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Import a bank statement</h2>
           <p className="text-xs text-stone-500 dark:text-zinc-400">
-            A CSV export from your bank (mBank, PKO BP, ING, Revolut, …). Claude works out a new bank&apos;s layout once; you
-            review everything before it&apos;s added, and nothing is imported twice.
+            A CSV export from your bank (mBank, PKO BP, ING, Revolut, …) or a PDF statement. Claude works out a new bank&apos;s
+            layout once and reads PDFs; you review everything before it&apos;s added, and nothing is imported twice.
           </p>
         </div>
         {error && <p className={errorBox}>{error}</p>}
@@ -298,17 +302,20 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
           </select>
         </label>
         <label className={label}>
-          Statement file (CSV)
+          Statement file (CSV or PDF)
           <input
             className={`${input} file:mr-3 file:rounded-full file:border-0 file:bg-stone-100 file:px-3 file:py-1 file:text-xs dark:file:bg-zinc-800`}
             type="file"
-            accept=".csv,text/csv,text/plain"
+            accept=".csv,.pdf,text/csv,text/plain,application/pdf"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
         </label>
         <button type="submit" className={`${primary} self-start`} disabled={busy !== null || !file}>
           {busy === "reading" ? "Reading the file…" : "Read the file"}
         </button>
+        {busy === "reading" && file?.name.toLowerCase().endsWith(".pdf") && (
+          <p className="text-xs text-stone-500 dark:text-zinc-400">Claude is reading the PDF: this can take up to a minute.</p>
+        )}
       </form>
       {recent.length > 0 && (
         <section aria-label="Recent imports" className={`${card} w-full p-5 lg:w-96`}>

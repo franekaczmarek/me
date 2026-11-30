@@ -40,7 +40,7 @@ test("a user imports a bank statement, reviews it, and importing it again adds n
   try {
     await page.goto("/budget/import");
     await page.getByLabel("Into account").selectOption({ label: `${tag} pko` });
-    await page.getByLabel("Statement file (CSV)").setInputFiles(PKO);
+    await page.getByLabel("Statement file (CSV or PDF)").setInputFiles(PKO);
     await page.getByRole("button", { name: "Read the file" }).click();
 
     const review = page.getByRole("region", { name: "Review import" });
@@ -70,7 +70,7 @@ test("a user imports a bank statement, reviews it, and importing it again adds n
     // The same file again: three are already there, only the one left out can be added.
     await page.goto("/budget/import");
     await page.getByLabel("Into account").selectOption({ label: `${tag} pko` });
-    await page.getByLabel("Statement file (CSV)").setInputFiles(PKO);
+    await page.getByLabel("Statement file (CSV or PDF)").setInputFiles(PKO);
     await page.getByRole("button", { name: "Read the file" }).click();
     await expect(review.getByText("Already imported", { exact: true })).toHaveCount(3);
     await expect(review.getByRole("button", { name: "Import 1 transaction" })).toBeVisible();
@@ -111,7 +111,7 @@ test("an import pays a matching bill and joins a transfer from another account",
   try {
     await page.goto("/budget/import");
     await page.getByLabel("Into account").selectOption({ label: `${tag} main` });
-    await page.getByLabel("Statement file (CSV)").setInputFiles(PKO);
+    await page.getByLabel("Statement file (CSV or PDF)").setInputFiles(PKO);
     await page.getByRole("button", { name: "Read the file" }).click();
     const review = page.getByRole("region", { name: "Review import" });
     await expect(review.getByLabel(`Transfer from ${tag} other (5 Mar)`)).toBeChecked();
@@ -136,4 +136,16 @@ test("an import pays a matching bill and joins a transfer from another account",
     await db.remove("budget_import_profiles", { ledger_id: `eq.${ledger}`, fingerprint: `eq.${print}` });
     for (const [pattern] of RULES) await db.remove("budget_rules", { ledger_id: `eq.${ledger}`, pattern: `eq.${pattern}` });
   }
+});
+
+test("a file that only pretends to be a PDF is refused with a clear message", async ({ page }) => {
+  requireTestUser();
+  await logIn(page);
+  await page.goto("/budget/import");
+  await page.getByLabel("Statement file (CSV or PDF)").setInputFiles({
+    name: "statement.pdf", mimeType: "application/pdf", buffer: Buffer.from("<html>not a pdf</html>"),
+  });
+  await page.getByRole("button", { name: "Read the file" }).click();
+  await expect(page.getByText("This PDF couldn't be read.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Review import" })).toHaveCount(0);
 });

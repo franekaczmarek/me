@@ -33,7 +33,7 @@ async function readFile() {
   const user = userEvent.setup();
   render(<ImportModule ledger={ledger} />);
   const file = new File(["a;b"], "march.csv", { type: "text/csv" });
-  await user.upload(await screen.findByLabelText("Statement file (CSV)"), file);
+  await user.upload(await screen.findByLabelText("Statement file (CSV or PDF)"), file);
   await user.click(screen.getByRole("button", { name: "Read the file" }));
   return { user, file };
 }
@@ -69,7 +69,7 @@ describe("ImportModule", () => {
     await user.click(within(await screen.findByRole("region", { name: "Review import" })).getByRole("button", { name: "Cancel" }));
     expect(budgetApi.deleteImport).toHaveBeenCalledWith("i1");
     budgetApi.uploadStatement.mockImplementationOnce(() => Promise.reject(new Error("This file couldn't be read as a bank statement.")));
-    await user.upload(screen.getByLabelText("Statement file (CSV)"), new File(["x"], "x.csv"));
+    await user.upload(screen.getByLabelText("Statement file (CSV or PDF)"), new File(["x"], "x.csv"));
     await user.click(screen.getByRole("button", { name: "Read the file" }));
     expect(await screen.findByText("This file couldn't be read as a bank statement.")).toBeInTheDocument();
   });
@@ -126,5 +126,17 @@ describe("ImportModule", () => {
       expect.objectContaining({ index: 0, pay_bill: false }),
       expect.objectContaining({ index: 2, as_transfer: false }),
     ]));
+  });
+
+  it("reads PDFs too and shows warnings about them", async () => {
+    let finish: (value: unknown) => void = () => {};
+    budgetApi.uploadStatement.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const user = userEvent.setup();
+    render(<ImportModule ledger={ledger} />);
+    await user.upload(await screen.findByLabelText("Statement file (CSV or PDF)"), new File(["%PDF-1.4"], "march.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Read the file" }));
+    expect(screen.getByText(/Claude is reading the PDF/)).toBeInTheDocument();
+    finish({ ...review, warning: "The transactions read add up to 5895.80, but the statement's balance went from 1000.00 to 6805.81." });
+    expect(await screen.findByRole("status")).toHaveTextContent("add up to 5895.80");
   });
 });
