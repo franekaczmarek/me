@@ -1,16 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { supabase } from "@/lib/supabase";
+import { getTheme, setTheme, type Theme } from "@/lib/theme";
+
+const THEMES: { value: Theme; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
 
 /** "down": the round avatar of the phone's top bar; "up": the sidebar's profile row, menu opening above it. */
 export function ProfileMenu({ placement = "down" }: { placement?: "down" | "up" }) {
   const { session } = useAuth();
   const email = session?.user.email ?? "";
   const [open, setOpen] = useState(false);
+  const [theme, setThemeState] = useState<Theme>("system");
+  const appearanceId = useId();
   const ref = useRef<HTMLDivElement>(null);
+
+  function choose(value: Theme) {
+    setTheme(value);
+    setThemeState(value);
+  }
 
   // Close the menu on outside click.
   useEffect(() => {
@@ -26,7 +40,11 @@ export function ProfileMenu({ placement = "down" }: { placement?: "down" | "up" 
     <div ref={ref} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          // The saved choice lives in localStorage: read it when the menu opens (not while rendering on the server).
+          setThemeState(getTheme());
+          setOpen((o) => !o);
+        }}
         aria-label="Profile menu"
         aria-expanded={open}
         className={
@@ -51,6 +69,24 @@ export function ProfileMenu({ placement = "down" }: { placement?: "down" | "up" 
           <p className="truncate border-b border-[#e6e6ea] px-4 py-2 text-xs text-[#6e6e73] dark:border-zinc-700 dark:text-zinc-400">
             {email}
           </p>
+          <div className="border-b border-[#e6e6ea] px-4 py-2.5 dark:border-zinc-700">
+            <p id={appearanceId} className="mb-1.5 text-xs text-[#6e6e73] dark:text-zinc-400">
+              Appearance
+            </p>
+            <div role="group" aria-labelledby={appearanceId} className="flex rounded-[9px] bg-[#ececf0] p-0.5 dark:bg-zinc-800">
+              {THEMES.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  aria-pressed={theme === t.value}
+                  onClick={() => choose(t.value)}
+                  className="h-7 flex-1 rounded-[7px] text-xs font-medium text-[#6e6e73] aria-pressed:bg-white aria-pressed:text-stone-900 aria-pressed:shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:text-zinc-400 dark:aria-pressed:bg-zinc-950 dark:aria-pressed:text-zinc-100"
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <Link
             href="/settings"
             onClick={() => setOpen(false)}

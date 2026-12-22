@@ -80,3 +80,21 @@ test("logs out and protects pages again", async ({ page }) => {
   await page.goto("/life/timeline");
   await expect(page).toHaveURL(/\/login\?next=%2Flife%2Ftimeline$/);
 });
+
+test("the appearance can be set to dark or light and stays after a reload", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await logIn(page);
+  const html = page.locator("html");
+  await expect(html).not.toHaveClass(/\bdark\b/);
+
+  await page.getByRole("button", { name: "Profile menu" }).click();
+  await page.getByRole("group", { name: "Appearance" }).getByRole("button", { name: "Dark" }).click();
+  await expect(html).toHaveClass(/\bdark\b/);
+  await page.reload();
+  await expect(html).toHaveClass(/\bdark\b/);
+
+  // Back to following the system (light here), which is also what other tests expect.
+  await page.getByRole("button", { name: "Profile menu" }).click();
+  await page.getByRole("group", { name: "Appearance" }).getByRole("button", { name: "System" }).click();
+  await expect(html).not.toHaveClass(/\bdark\b/);
+});

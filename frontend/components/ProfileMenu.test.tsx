@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { fakeSession, setSession, supabaseMock } from "@/test/mocks";
@@ -29,6 +29,20 @@ describe("ProfileMenu", () => {
     expect(await screen.findByText("F")).toBeInTheDocument();
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Settings")).not.toBeInTheDocument();
+  });
+
+  it("switches the appearance between System, Light and Dark", async () => {
+    localStorage.clear();
+    await userEvent.click(await renderMenu());
+    const group = screen.getByRole("group", { name: "Appearance" });
+    expect(within(group).getByRole("button", { name: "System" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(group).getByRole("button", { name: "Dark" }));
+    expect(within(group).getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
+    expect(document.documentElement).toHaveClass("dark");
+    expect(localStorage.getItem("me.theme")).toBe("dark");
+    await userEvent.click(within(group).getByRole("button", { name: "Light" }));
+    expect(document.documentElement).not.toHaveClass("dark");
+    localStorage.clear();
   });
 
   it("opens with email, settings link and logout", async () => {
