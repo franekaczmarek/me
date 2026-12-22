@@ -1,8 +1,8 @@
 "use client";
 
 import { BudgetShell } from "@/components/budget/BudgetShell";
-import { PlanModule } from "@/components/budget/PlanModule";
+import { YearPlanModule } from "@/components/budget/YearPlanModule";
 
 export default function Page() {
-  return <BudgetShell>{(ledger) => <PlanModule key={ledger.id} ledger={ledger} />}</BudgetShell>;
+  return <BudgetShell>{(ledger, ledgers) => <YearPlanModule key={ledger.id} ledger={ledger} ledgers={ledgers} />}</BudgetShell>;
 }

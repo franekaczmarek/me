@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
 
-from app.apps.budget.plan import build_summary
+from app.apps.budget.plan import build_summary, rolled_up
 from tests.conftest import make_token
 from tests.fake_supabase import FakeSupabase
 
@@ -82,38 +82,16 @@ def test_bad_months_are_rejected(api: TestClient, fake_db: FakeSupabase, month: 
     assert api.get(f"/budget/ledgers/{LEDGER}/months/{month}").status_code == 422
 
 
-def test_plan_a_top_level_category_or_remove_the_plan(api: TestClient, fake_db: FakeSupabase) -> None:
-    fake_db.reply(200, [{"parent_id": None}])
-    fake_db.reply(201)
+def test_the_month_plan_comes_from_the_year_plan(api: TestClient, fake_db: FakeSupabase) -> None:
     reply_summary(fake_db)
-    assert api.put(f"/budget/ledgers/{LEDGER}/months/2026-03/plan/00000000-0000-0000-0000-000000000003", json={"amount": "1 200,00"}).status_code == 200
-    saved = fake_db.requests[1]
-    assert json.loads(saved.content) == {"ledger_id": LEDGER, "month": "2026-03-01", "category_id": "00000000-0000-0000-0000-000000000003", "amount": "1200.00"}
-    assert "merge-duplicates" in saved.headers["Prefer"]
-
-    fake_db.reply(200, [{"parent_id": None}])
-    fake_db.reply(204)
-    reply_summary(fake_db)
-    api.put(f"/budget/ledgers/{LEDGER}/months/2026-03/plan/00000000-0000-0000-0000-000000000003", json={"amount": None})
-    assert fake_db.requests[8].method == "DELETE"
+    api.get(f"/budget/ledgers/{LEDGER}/months/2026-03")
+    assert fake_db.requests[2].url.params["year"] == "eq.2026"
 
 
-def test_subcategories_and_negative_plans_are_refused(api: TestClient, fake_db: FakeSupabase) -> None:
-    fake_db.reply(200, [{"parent_id": "00000000-0000-0000-0000-000000000003"}])
-    assert api.put(f"/budget/ledgers/{LEDGER}/months/2026-03/plan/00000000-0000-0000-0000-000000000004", json={"amount": "10"}).status_code == 422
-    fake_db.reply(200, [{"parent_id": None}])
-    assert api.put(f"/budget/ledgers/{LEDGER}/months/2026-03/plan/00000000-0000-0000-0000-000000000003", json={"amount": "-10"}).status_code == 422
-
-
-def test_copy_previous_keeps_what_is_already_planned(api: TestClient, fake_db: FakeSupabase) -> None:
-    fake_db.reply(200, [{"category_id": "00000000-0000-0000-0000-000000000003", "amount": 1200}])
-    fake_db.reply(201)
-    reply_summary(fake_db)
-    api.post(f"/budget/ledgers/{LEDGER}/months/2026-01/copy-previous")
-    assert fake_db.requests[0].url.params["month"] == "eq.2025-12-01"
-    assert "ignore-duplicates" in fake_db.requests[1].headers["Prefer"]
-    fake_db.reply(200, [])
-    assert api.post(f"/budget/ledgers/{LEDGER}/months/2026-01/copy-previous").status_code == 404
+def test_year_plans_roll_up_to_their_top_level() -> None:
+    cats = [{"id": "food", "parent_id": None}, {"id": "out", "parent_id": "food"}, {"id": "fun", "parent_id": None}]
+    plans = [{"category_id": "food", "monthly": 1000}, {"category_id": "out", "monthly": "400.00"}, {"category_id": "fun", "monthly": 0}]
+    assert {p["category_id"]: p["amount"] for p in rolled_up(cats, plans)} == {"food": Decimal("1400.00"), "fun": Decimal("0.00")}
 
 
 def test_trend_fills_quiet_months_with_zeros(api: TestClient, fake_db: FakeSupabase) -> None:

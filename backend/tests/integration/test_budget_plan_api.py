@@ -20,9 +20,8 @@ def budget(api: TestClient, tag: str) -> Iterator[dict]:
         for t in page["items"]:
             api.delete(f"/budget/transactions/{t['id']}")
         api.delete(f"/budget/accounts/{account}")
-    for month in (MONTH, "2019-06"):
-        for cid in cats.values():
-            api.put(f"/budget/ledgers/{ledger}/months/{month}/plan/{cid}", json={"amount": None})
+    for cid in cats.values():
+        api.put(f"/budget/ledgers/{ledger}/years/2019/plan/{cid}", json={"monthly": None})
 
 
 def add(api: TestClient, b: dict, **fields) -> None:
@@ -44,7 +43,9 @@ def test_month_summary_counts_the_right_money(api: TestClient, budget: dict) -> 
     api.post(f"/budget/ledgers/{b['ledger']}/transfers", json={
         "from_account_id": b["main"], "to_account_id": b["savings"], "date": "2019-05-15", "amount": "1000",
     })
-    api.put(f"/budget/ledgers/{b['ledger']}/months/{MONTH}/plan/{c['Food']}", json={"amount": "1000"})
+    # The year plan: Food 800 + Eating out 200 a month = 1 000 for Food in the month.
+    api.put(f"/budget/ledgers/{b['ledger']}/years/2019/plan/{c['Food']}", json={"monthly": "800"})
+    api.put(f"/budget/ledgers/{b['ledger']}/years/2019/plan/{c['Eating out']}", json={"monthly": "200"})
 
     summary = api.get(f"/budget/ledgers/{b['ledger']}/months/{MONTH}").json()
     lines = {line["name"]: line for line in summary["lines"]}
@@ -54,9 +55,9 @@ def test_month_summary_counts_the_right_money(api: TestClient, budget: dict) -> 
     assert summary["uncategorized_spending"] == "10.00"
     assert (summary["totals"]["spending_actual"], summary["totals"]["income_actual"]) == ("484.50", "8450.00")
 
-    # Plans copy to the next month, and the trend sees both months.
-    copied = api.post(f"/budget/ledgers/{b['ledger']}/months/2019-06/copy-previous").json()
-    assert next(line for line in copied["lines"] if line["name"] == "Food")["planned"] == "1000.00"
+    # The same plan every month of the year, and the trend sees both months.
+    june = api.get(f"/budget/ledgers/{b['ledger']}/months/2019-06").json()
+    assert next(line for line in june["lines"] if line["name"] == "Food")["planned"] == "1000.00"
     trend = api.get(f"/budget/ledgers/{b['ledger']}/trend", params={"end": "2019-06", "months": 2}).json()
     assert [(p["month"], p["spending"], p["income"]) for p in trend] == [
         ("2019-05", "484.50", "8450.00"),  # the same as the month summary: the refund lowers spending

@@ -2,6 +2,13 @@
 import { api } from "@/lib/api";
 import { isoDay } from "@/lib/dates";
 import type {
+  Absence,
+  BudgetSide,
+  IncomeItemInput,
+  IncomePlan,
+  IncomeSettings,
+  PlanSuggestion,
+  YearPlan,
   Account,
   AccountInput,
   Balances,
@@ -97,10 +104,6 @@ export const budgetApi = {
     api<Occurrence>(`/budget/occurrences/${id}/reopen${query({ today: today() })}`, json("POST")),
 
   month: (ledgerId: string, month: string) => api<MonthSummary>(`/budget/ledgers/${ledgerId}/months/${month}`),
-  setPlan: (ledgerId: string, month: string, categoryId: string, amount: string | null) =>
-    api<MonthSummary>(`/budget/ledgers/${ledgerId}/months/${month}/plan/${categoryId}`, json("PUT", { amount })),
-  copyPreviousPlan: (ledgerId: string, month: string) =>
-    api<MonthSummary>(`/budget/ledgers/${ledgerId}/months/${month}/copy-previous`, json("POST")),
   balances: (ledgerId: string) => api<Balances>(`/budget/ledgers/${ledgerId}/balances`),
   settlements: (ledgerId: string) => api<Settlement[]>(`/budget/ledgers/${ledgerId}/settlements`),
   settle: (ledgerId: string, input: SettlementInput) =>
@@ -148,6 +151,28 @@ export const budgetApi = {
   netWorth: (ledgerId: string) => api<NetWorth>(`/budget/ledgers/${ledgerId}/net-worth${query({ today: today() })}`),
   trend: (ledgerId: string, end: string, months = 12) =>
     api<TrendPoint[]>(`/budget/ledgers/${ledgerId}/trend${query({ end, months })}`),
+
+  year: (ledgerId: string, year: number) => api<YearPlan>(`/budget/ledgers/${ledgerId}/years/${year}${query({ today: today() })}`),
+  setYearPlan: (ledgerId: string, year: number, categoryId: string, monthly: string | null) =>
+    api<YearPlan>(`/budget/ledgers/${ledgerId}/years/${year}/plan/${categoryId}${query({ today: today() })}`, json("PUT", { monthly })),
+  copyYear: (ledgerId: string, year: number, source: number) =>
+    api<YearPlan>(`/budget/ledgers/${ledgerId}/years/${year}/copy-from/${source}${query({ today: today() })}`, json("POST")),
+  suggestYear: (ledgerId: string, year: number) => api<PlanSuggestion[]>(`/budget/ledgers/${ledgerId}/years/${year}/suggest`),
+  bothBudgets: (year: number) => api<BudgetSide[]>(`/budget/years/${year}/both${query({ today: today() })}`),
+  incomePlan: (year: number) => api<IncomePlan>(`/budget/income-plans/${year}${query({ today: today() })}`),
+  saveIncomeSettings: (year: number, settings: IncomeSettings) =>
+    api<IncomePlan>(`/budget/income-plans/${year}${query({ today: today() })}`, json("PUT", settings)),
+  addIncome: (year: number, input: IncomeItemInput) =>
+    api<IncomePlan>(`/budget/income-plans/${year}/items${query({ today: today() })}`, json("POST", input)),
+  updateIncome: (id: string, input: IncomeItemInput) =>
+    api<IncomePlan>(`/budget/income-items/${id}${query({ today: today() })}`, json("PUT", input)),
+  deleteIncome: (id: string) => api<IncomePlan>(`/budget/income-items/${id}${query({ today: today() })}`, json("DELETE")),
+  setAbsence: (year: number, absence: Absence) =>
+    api<IncomePlan>(`/budget/income-plans/${year}/absences${query({ today: today() })}`, json("PUT", absence)),
+  copyIncome: (year: number, source: number) =>
+    api<IncomePlan>(`/budget/income-plans/${year}/copy-from/${source}${query({ today: today() })}`, json("POST")),
+  setContribution: (ledgerId: string, year: number, percent: string | null) =>
+    api<IncomePlan>(`/budget/ledgers/${ledgerId}/years/${year}/contribution${query({ today: today() })}`, json("PUT", { percent })),
 };
 
 /** The user's local date (the server's may differ). */

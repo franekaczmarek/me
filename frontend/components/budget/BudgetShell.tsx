@@ -8,7 +8,7 @@ import { useHousehold } from "@/lib/useHousehold";
 import { errorBox, secondary } from "./ui";
 
 // Loads the user's budgets, shows the switcher (own / shared) and renders the page for the chosen one.
-export function BudgetShell({ children }: { children: (ledger: Ledger) => React.ReactNode }) {
+export function BudgetShell({ children }: { children: (ledger: Ledger, ledgers: Ledger[]) => React.ReactNode }) {
   const { ledgers, ledger, select, reload, error } = useLedgers();
   const household = useHousehold();
   const [creating, setCreating] = useState(false);
@@ -70,7 +70,7 @@ export function BudgetShell({ children }: { children: (ledger: Ledger) => React.
         )}
         {createError && <p className={errorBox}>{createError}</p>}
       </div>
-      {children(ledger)}
+      {children(ledger, ledgers)}
     </div>
   );
 }

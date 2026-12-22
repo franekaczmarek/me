@@ -10,7 +10,7 @@ import { dueLabel } from "@/lib/budget/recurring";
 import type { Account, Ledger, MonthSummary, NetWorth, Occurrence, TrendPoint } from "@/lib/budget/types";
 import { isoDay } from "@/lib/dates";
 import { MonthPicker } from "./MonthPicker";
-import { PlanBar } from "./PlanModule";
+import { PlanBar } from "./PlanBar";
 import { SettleUpCard } from "./SettleUpCard";
 import { TrendChart } from "./TrendChart";
 import { card, errorBox, incomeText, secondary } from "./ui";

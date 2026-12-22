@@ -363,3 +363,148 @@ export type TransactionDraft = {
   account_id: string;
   category_source: "rule" | "claude" | null;
 };
+
+// --- year plan ---------------------------------------------------------------------------------
+
+export type IncomeItemKind = "salary" | "bonus" | "net";
+
+export type IncomeItemInput = {
+  kind: IncomeItemKind;
+  label: string;
+  /** Gross a month (salary), gross once (bonus) or net (net). */
+  amount: string;
+  from_month: number;
+  to_month: number;
+  /** Months a bonus is paid (empty: from_month only). */
+  months: number[];
+  creative_pct: string;
+  employer: string;
+  position?: number;
+};
+
+export type IncomeItem = IncomeItemInput & { id: string };
+
+export type IncomeSettings = {
+  pit2: boolean;
+  kup_raised: boolean;
+  ppk: boolean;
+  ppk_employee_pct: string;
+  ppk_employer_pct: string;
+  income_category_ids: string[];
+  buffer_account_id: string | null;
+};
+
+export type AbsenceKind = "sick" | "unpaid";
+export type Absence = { month: number; kind: AbsenceKind; days: number };
+
+export type PayMonth = {
+  month: number;
+  working_days: number;
+  gross: string;
+  sick_pay: string;
+  social: string;
+  health: string;
+  costs: string;
+  pit: string;
+  ppk_employee: string;
+  ppk_employer: string;
+  other_net: string;
+  /** Forecast net pay. */
+  net: string;
+  /** Pay that arrived, if any. */
+  actual: string | null;
+  expected: string;
+  /** Positive = frozen this month, negative = taken from the buffer. */
+  to_buffer: string;
+  buffer: string;
+};
+
+export type Contribution = { ledger_id: string; ledger_name: string; percent: string; monthly: string };
+
+export type IncomePlan = {
+  year: number;
+  exists: boolean;
+  params_year: number;
+  settings: IncomeSettings;
+  items: IncomeItem[];
+  absences: Absence[];
+  months: PayMonth[];
+  gross: string;
+  net: string;
+  /** Spendable every month. */
+  average: string;
+  pit_advances: string;
+  annual_pit: string;
+  /** Positive = to pay next spring, negative = refund. */
+  settlement: string;
+  short_from: number | null;
+  lowest_buffer: string;
+  contributions: Contribution[];
+  spendable: string;
+  buffer: { account_id: string; name: string; balance: string; planned: string } | null;
+};
+
+export type YearLine = {
+  category_id: string;
+  parent_id: string | null;
+  name: string;
+  kind: CategoryKind;
+  color: string;
+  /** Own plan a month. */
+  monthly: string | null;
+  /** Own + subcategories (top level). */
+  planned: string;
+  month_actual: string;
+  ytd_planned: string;
+  ytd_actual: string;
+  /** Positive = good (to spare / more income), negative = over / short. */
+  ytd_diff: string;
+  upcoming: string;
+};
+
+export type YearPerson = { user_id: string; name: string; color: string; is_me: boolean; percent: string; monthly: string };
+
+export type YearTotals = {
+  income: string;
+  household: string;
+  spending: string;
+  savings: string;
+  ytd_income_planned: string;
+  ytd_income_actual: string;
+  ytd_spending_planned: string;
+  ytd_spending_actual: string;
+  ytd_savings_planned: string;
+  ytd_savings_actual: string;
+};
+
+export type YearPlan = {
+  year: number;
+  ledger_id: string;
+  shared: boolean;
+  months_elapsed: number;
+  lines: YearLine[];
+  uncategorized_ytd_spending: string;
+  uncategorized_ytd_income: string;
+  income: {
+    monthly: string;
+    source: "income_plan" | "contributions" | "categories";
+    ytd_planned: string;
+    ytd_actual: string;
+    people: YearPerson[];
+    household: string;
+    frozen: string;
+  };
+  totals: YearTotals;
+};
+
+export type PlanSuggestion = { category_id: string; name: string; monthly: string; sources: string[] };
+
+export type BudgetSide = {
+  ledger_id: string;
+  name: string;
+  shared: boolean;
+  totals: YearTotals;
+  accounts: { name: string; kind: string; balance: string }[];
+  savings_balance: string;
+  other_balance: string;
+};

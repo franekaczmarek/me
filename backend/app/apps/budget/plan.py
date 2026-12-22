@@ -1,6 +1,7 @@
-"""Monthly plan vs actual, per top-level category, and the income/spending trend.
+"""A month against the year plan, per top-level category, and the income/spending trend.
 
-Actual figures come from SQL (`budget_category_totals`: actual transactions without transfers, split
+A month's plan is the year plan's monthly average (`budget_year_plans`; a top-level category's plan =
+its own + its subcategories'). Actual figures come from SQL (`budget_category_totals`: actual transactions without transfers, split
 ones by their parts, rolled up to top-level categories). A category's actual is net: refunds lower
 spending. Unpaid bills and income still due this month (recurring occurrences) show as "upcoming".
 """
@@ -10,19 +11,19 @@ from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Path, Query, status
+from fastapi import APIRouter, Path, Query
 from pydantic import BaseModel
 
 from app.apps.budget.money import Money, to_money
 from app.apps.budget.router import CATEGORIES, read_ledger
 from app.apps.budget.schemas import CATEGORY_COLUMNS, CategoryKind
 from app.apps.budget.schedule import add_months
-from app.core.supabase import Supabase, SupabaseDep, one_or_404, parallel
+from app.core.supabase import Supabase, SupabaseDep, parallel
 from app.ecosystem.households import rpc
 
 router = APIRouter(prefix="/budget", tags=["budget"])
 
-PLANS = "budget_month_plans"
+PLANS = "budget_year_plans"
 OCCURRENCES = "budget_recurring_occurrences"
 ZERO = Decimal("0.00")
 MonthText = Annotated[str, Path(pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="YYYY-MM")]
@@ -57,11 +58,6 @@ class MonthSummary(BaseModel):
     uncategorized_income: Money
     uncategorized_spending: Money
     totals: MonthTotals
-
-
-class PlanAmount(BaseModel):
-    #: Null removes the plan for this category and month.
-    amount: Money | None
 
 
 class TrendPoint(BaseModel):
@@ -137,7 +133,7 @@ def read_summary(db: Supabase, ledger_id: UUID, month: str) -> MonthSummary:
     _, categories, plans, totals, upcoming = parallel(
         lambda: read_ledger(db, ledger_id),
         lambda: db.rest("GET", CATEGORIES, params={"ledger_id": f"eq.{ledger_id}", "select": CATEGORY_COLUMNS}),
-        lambda: db.rest("GET", PLANS, params={"ledger_id": f"eq.{ledger_id}", "month": f"eq.{start}", "select": "category_id,amount"}),
+        lambda: db.rest("GET", PLANS, params={"ledger_id": f"eq.{ledger_id}", "year": f"eq.{start.year}", "select": "category_id,monthly"}),
         lambda: rpc(db, "budget_category_totals", p_ledger=str(ledger_id), p_from=str(start), p_to=str(end)),
         lambda: db.rest(
             "GET",
@@ -149,55 +145,21 @@ def read_summary(db: Supabase, ledger_id: UUID, month: str) -> MonthSummary:
         ),
     )
     flat = [{"amount": o["amount"], "category_id": (o.get("recurring") or {}).get("category_id")} for o in upcoming]
-    return build_summary(month, categories, plans, totals, flat)
+    return build_summary(month, categories, rolled_up(categories, plans), totals, flat)
+
+
+def rolled_up(categories: list[dict[str, Any]], plans: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Year plans per top-level category (subcategories' plans added to their parent's)."""
+    parent_of = {c["id"]: c["parent_id"] or c["id"] for c in categories}
+    sums: dict[str, Decimal] = {}
+    for p in plans:
+        top = parent_of.get(p["category_id"], p["category_id"])
+        sums[top] = sums.get(top, ZERO) + to_money(p["monthly"])
+    return [{"category_id": cid, "amount": amount} for cid, amount in sums.items()]
 
 
 @router.get("/ledgers/{ledger_id}/months/{month}", response_model=MonthSummary)
 def month_summary(ledger_id: UUID, month: MonthText, db: SupabaseDep) -> MonthSummary:
-    return read_summary(db, ledger_id, month)
-
-
-@router.put("/ledgers/{ledger_id}/months/{month}/plan/{category_id}", response_model=MonthSummary)
-def set_plan(ledger_id: UUID, month: MonthText, category_id: UUID, body: PlanAmount, db: SupabaseDep) -> MonthSummary:
-    """Plans a top-level category for a month (or removes the plan with null)."""
-    category = one_or_404(
-        db.rest("GET", CATEGORIES, params={"id": f"eq.{category_id}", "ledger_id": f"eq.{ledger_id}", "select": "parent_id"}),
-        "Category",
-    )
-    if category["parent_id"] is not None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Plan top-level categories (subcategories count toward them)")
-    if body.amount is not None and body.amount < 0:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A plan is a positive amount")
-    key = {"ledger_id": f"eq.{ledger_id}", "month": f"eq.{month_start(month)}", "category_id": f"eq.{category_id}"}
-    if body.amount is None:
-        db.rest("DELETE", PLANS, params=key, prefer="return=minimal")
-    else:
-        db.rest(
-            "POST",
-            PLANS,
-            params={"on_conflict": "ledger_id,month,category_id"},
-            json={"ledger_id": str(ledger_id), "month": str(month_start(month)), "category_id": str(category_id), "amount": f"{body.amount:.2f}"},
-            prefer="return=minimal,resolution=merge-duplicates",
-        )
-    return read_summary(db, ledger_id, month)
-
-
-@router.post("/ledgers/{ledger_id}/months/{month}/copy-previous", response_model=MonthSummary)
-def copy_previous(ledger_id: UUID, month: MonthText, db: SupabaseDep) -> MonthSummary:
-    """Copies last month's plan into this one, keeping anything already planned here."""
-    start = month_start(month)
-    previous = db.rest(
-        "GET", PLANS, params={"ledger_id": f"eq.{ledger_id}", "month": f"eq.{add_months(start, -1)}", "select": "category_id,amount"}
-    )
-    if not previous:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Last month has no plan to copy")
-    db.rest(
-        "POST",
-        PLANS,
-        params={"on_conflict": "ledger_id,month,category_id"},
-        json=[{"ledger_id": str(ledger_id), "month": str(start), **p} for p in previous],
-        prefer="return=minimal,resolution=ignore-duplicates",
-    )
     return read_summary(db, ledger_id, month)
 
 

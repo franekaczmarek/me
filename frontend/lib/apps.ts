@@ -67,7 +67,7 @@ export const APPS: MeApp[] = [
     tabs: [
       { href: ROUTES.overview, label: "Overview" },
       { href: ROUTES.transactions, label: "Transactions" },
-      { href: ROUTES.plan, label: "Plan" },
+      { href: ROUTES.plan, label: "Year plan" },
       { href: ROUTES.recurring, label: "Bills & income" },
       { href: ROUTES.loans, label: "Loans" },
       { href: ROUTES.investments, label: "Investments" },
