@@ -81,20 +81,31 @@ test("logs out and protects pages again", async ({ page }) => {
   await expect(page).toHaveURL(/\/login\?next=%2Flife%2Ftimeline$/);
 });
 
-test("the appearance can be set to dark or light and stays after a reload", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
+test("the appearance can be set to light or dark against the system's choice, and stays after a reload", async ({ page }) => {
+  // The real colour, not just the class: dark styles must follow the choice, not the system's setting.
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const white = "rgb(255, 255, 255)";
+  const appearance = async (choice: string) => {
+    await page.getByRole("button", { name: "Profile menu" }).click();
+    await page.getByRole("group", { name: "Appearance" }).getByRole("button", { name: choice }).click();
+  };
+
+  await page.emulateMedia({ colorScheme: "dark" });
   await logIn(page);
-  const html = page.locator("html");
-  await expect(html).not.toHaveClass(/\bdark\b/);
+  await expect.poll(background).not.toBe(white);
 
-  await page.getByRole("button", { name: "Profile menu" }).click();
-  await page.getByRole("group", { name: "Appearance" }).getByRole("button", { name: "Dark" }).click();
-  await expect(html).toHaveClass(/\bdark\b/);
+  await appearance("Light");
+  await expect.poll(background).toBe(white);
   await page.reload();
-  await expect(html).toHaveClass(/\bdark\b/);
+  await expect.poll(background).toBe(white);
 
-  // Back to following the system (light here), which is also what other tests expect.
-  await page.getByRole("button", { name: "Profile menu" }).click();
-  await page.getByRole("group", { name: "Appearance" }).getByRole("button", { name: "System" }).click();
-  await expect(html).not.toHaveClass(/\bdark\b/);
+  await page.emulateMedia({ colorScheme: "light" });
+  await appearance("Dark");
+  await expect.poll(background).not.toBe(white);
+  await page.reload();
+  await expect.poll(background).not.toBe(white);
+
+  // Back to following the system, which is what the other tests expect.
+  await appearance("System");
+  await expect.poll(background).toBe(white);
 });
