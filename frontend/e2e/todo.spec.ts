@@ -152,6 +152,8 @@ test("a user drags tasks between the inbox and the days", async ({ page, request
   const task = await (await api.post("/todo/tasks", { title })).json();
 
   async function dragTo(target: import("@playwright/test").Locator) {
+    // The statistics above the inbox load on their own and push it down: measure only after that.
+    await expect(page.getByRole("region", { name: "Statistics" })).toHaveAttribute("aria-busy", "false");
     const row = page.getByRole("listitem").filter({ hasText: title });
     await row.hover();
     const handle = (await row.locator("[data-drag-handle]").boundingBox())!;

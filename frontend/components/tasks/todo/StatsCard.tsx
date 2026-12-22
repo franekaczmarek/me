@@ -42,6 +42,7 @@ export function StatsCard({ version }: { version: number }) {
   return (
     <section
       aria-label="Statistics"
+      aria-busy={!stats && !error}
       className="rounded-3xl border border-stone-100 bg-white p-5 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900"
     >
       <header className="flex items-baseline justify-between">

@@ -28,6 +28,15 @@ const stats: Stats = {
 };
 
 describe("StatsCard", () => {
+  it("is busy until the statistics arrive", async () => {
+    todoApi.stats.mockResolvedValue(stats);
+    render(<StatsCard version={0} />);
+    const card = screen.getByRole("region", { name: "Statistics" });
+    expect(card).toHaveAttribute("aria-busy", "true");
+    await within(card).findByText("60%");
+    expect(card).toHaveAttribute("aria-busy", "false");
+  });
+
   it("shows the on-time rate, counters, streak and last week", async () => {
     todoApi.stats.mockResolvedValue(stats);
     render(<StatsCard version={0} />);

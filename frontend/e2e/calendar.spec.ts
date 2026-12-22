@@ -170,7 +170,12 @@ test("calendar events show in the to-do list, and tasks can be dragged between c
     await page.mouse.down();
     // Drop mid-cell: the bottom-left corner of the viewport holds Next's dev badge.
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+    // The move is saved, then the calendar reloads: wait for both before the next change.
+    const moved = page.waitForResponse((r) => r.request().method() === "PATCH" && r.url().includes(`/todo/tasks/${task.id}`));
+    const reloaded = page.waitForResponse((r) => r.request().method() === "GET" && /\/todo\/tasks\?start=/.test(r.url()));
     await page.mouse.up();
+    expect((await moved).ok()).toBe(true);
+    await reloaded;
 
     await expect
       .poll(async () => {
@@ -184,8 +189,17 @@ test("calendar events show in the to-do list, and tasks can be dragged between c
       await new Promise((resolve) => setTimeout(resolve, 3000));
       await route.continue();
     });
+    // Say why if the save doesn't go through (an error answer, a failed request, a page reload).
+    const navigations: string[] = [];
+    page.on("framenavigated", (frame) => frame === page.mainFrame() && navigations.push(frame.url()));
+    const completed = new Promise<string>((resolve) => {
+      page.on("response", (r) => r.url().includes("/complete") && resolve(`answered ${r.status()}`));
+      page.on("requestfailed", (r) => r.url().includes("/complete") && resolve(`failed: ${r.failure()?.errorText}`));
+      setTimeout(() => resolve("no answer in 10 s"), 10_000);
+    });
     await grid.getByRole("checkbox", { name: "Complete E2E wine" }).click();
     await expect(grid.getByRole("checkbox", { name: "Reopen E2E wine" })).toBeVisible({ timeout: 1000 });
+    expect(await completed, `the page navigated: ${navigations.join(", ") || "no"}`).toBe("answered 200");
     await expect
       .poll(async () => {
         const tasks: { id: string; status: string }[] = await (await api.get(`/todo/tasks?start=${today}&end=${tomorrow}`)).json();
