@@ -15,6 +15,8 @@ import { RoutinesCard } from "./RoutinesCard";
 import { SmartAdd } from "./SmartAdd";
 import { StatsCard } from "./StatsCard";
 import { useHousehold } from "@/lib/useHousehold";
+import { card, pageEyebrow, pageTitle, panel as panelBox, primary, secondary, sectionTitle, meta } from "@/components/styles";
+import { dayTitle } from "@/lib/tasks/todo/format";
 import { TaskForm } from "./TaskForm";
 import { TaskRow } from "./TaskRow";
 
@@ -142,35 +144,38 @@ export function TodoModule() {
 
   return (
     <DragProvider onDrop={move}>
-      <div className="flex flex-1 flex-col gap-4 bg-[#faf7f2] p-4 md:flex-row md:p-6 dark:bg-zinc-950">
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setPanel({ mode: "new", date: feed.today })}
-              className="rounded-full bg-gradient-to-r from-[#ff7a6b] to-[#ffa36c] px-5 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(255,122,107,0.35)] transition hover:-translate-y-0.5"
-            >
+      <div className="flex flex-1 flex-col gap-6 px-4 py-5 md:flex-row md:gap-8 md:px-10 md:py-9">
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
+          <header className="flex flex-wrap items-end gap-x-2 gap-y-3">
+            <div className="mr-auto">
+              <p className={pageEyebrow}>{dayTitle(feed.today, feed.today).date}</p>
+              <h1 className={pageTitle}>To-do</h1>
+            </div>
+            {/* On a phone the title shares its row with "Add task"; the Claude buttons go below. */}
+            <div className="order-last flex w-full gap-2 md:order-none md:w-auto">
+              <button type="button" onClick={() => setPlanning(true)} className={secondary}>
+                ✨ Plan with Claude
+              </button>
+              <button
+                type="button"
+                onClick={() => setSuggesting(true)}
+                title="Claude proposes tasks for the events of the next 30 days"
+                className={secondary}
+              >
+                📅 From calendar
+              </button>
+            </div>
+            <button type="button" onClick={() => setPanel({ mode: "new", date: feed.today })} className={primary}>
               Add task
             </button>
-            <button
-              type="button"
-              onClick={() => setPlanning(true)}
-              className="rounded-full border border-stone-200 bg-white px-5 py-2 text-sm font-medium text-stone-700 shadow-sm transition hover:-translate-y-0.5 hover:shadow dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-            >
-              ✨ Plan with Claude
-            </button>
-            <button
-              type="button"
-              onClick={() => setSuggesting(true)}
-              title="Claude proposes tasks for the events of the next 30 days"
-              className="rounded-full border border-stone-200 bg-white px-5 py-2 text-sm font-medium text-stone-700 shadow-sm transition hover:-translate-y-0.5 hover:shadow dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-            >
-              📅 From calendar
-            </button>
-            {actionError && <Message kind="error">{actionError}</Message>}
-          </div>
+            {actionError && (
+              <div className="order-last w-full">
+                <Message kind="error">{actionError}</Message>
+              </div>
+            )}
+          </header>
           <SmartAdd today={feed.today} onAdded={() => reload().catch(() => {})} />
-          <div className="flex flex-col gap-4 md:max-h-[calc(100vh-11rem)] md:overflow-y-auto md:px-1 md:py-2" data-testid="day-list">
+          <div className="flex flex-col gap-7 md:max-h-[calc(100dvh-13rem)] md:overflow-y-auto md:pr-1 md:pb-4" data-testid="day-list">
             {feed.days.map((day) => (
               <DayCard
                 key={day.date}
@@ -187,11 +192,11 @@ export function TodoModule() {
           </div>
         </div>
 
-        <div className="flex w-full flex-col gap-4 md:w-96">
+        <div className="flex w-full flex-col gap-4 md:w-80 md:shrink-0">
           {panel ? (
             <aside
               aria-label={panel.mode === "new" ? "New task" : "Edit task"}
-              className="flex flex-col gap-4 rounded-3xl border border-stone-100 bg-white p-5 shadow-[0_8px_30px_rgba(120,100,80,0.08)] dark:border-zinc-800 dark:bg-zinc-900"
+              className={`flex flex-col gap-4 p-5 ${panelBox}`}
             >
               <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase">
                 {panel.mode === "new" ? "New task" : "Edit task"}
@@ -223,14 +228,14 @@ export function TodoModule() {
           <DropZone
             id={INBOX}
             aria-label="Inbox"
-            className="rounded-3xl border border-stone-100 bg-white p-4 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900"
+            className={`p-4 ${card}`}
           >
-            <header className="flex items-baseline justify-between px-3">
-              <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Inbox</h2>
-              <span className="text-xs text-stone-500">{feed.inbox.length ? `${feed.inbox.length} without a day` : "Empty"}</span>
+            <header className="flex items-baseline justify-between px-1">
+              <h2 className={sectionTitle}>Inbox</h2>
+              <span className={meta}>{feed.inbox.length ? `${feed.inbox.length} without a day` : "Empty"}</span>
             </header>
             {feed.inbox.length > 0 && (
-              <ul className="mt-2 flex flex-col">
+              <ul className={`mt-3 ${"overflow-hidden rounded-xl bg-white divide-y divide-[#f0f0f3] dark:divide-zinc-800 dark:bg-zinc-950"}`}>
                 {feed.inbox.map((task) => (
                   <TaskRow key={task.id} task={task} today={feed.today} onToggle={toggle} onOpen={open} />
                 ))}

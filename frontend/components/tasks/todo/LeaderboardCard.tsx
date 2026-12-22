@@ -49,10 +49,10 @@ export function LeaderboardCard({ version }: { version: number }) {
   return (
     <section
       aria-label="Leaderboard"
-      className="rounded-3xl border border-stone-100 bg-white p-5 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900"
+      className="rounded-2xl bg-[#f4f4f6] p-5 dark:bg-zinc-900"
     >
       <header className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Shared tasks</h2>
+        <h2 className="text-[15px] font-semibold text-stone-900 dark:text-zinc-100">Shared tasks</h2>
         <div role="group" aria-label="Period" className="flex rounded-full bg-stone-100 p-0.5 dark:bg-zinc-800">
           {PERIODS.map((p) => (
             <button
@@ -100,7 +100,7 @@ export function LeaderboardCard({ version }: { version: number }) {
               </li>
             ))}
           </ol>
-          <p className="mt-3 text-xs text-stone-500 dark:text-zinc-400">
+          <p className="mt-3 text-xs text-[#6e6e73] dark:text-zinc-400 dark:text-zinc-400">
             {nobody
               ? `No shared tasks done yet this ${period}.`
               : "Shared tasks count for whoever ticks them off."}

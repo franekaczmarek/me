@@ -43,11 +43,11 @@ export function StatsCard({ version }: { version: number }) {
     <section
       aria-label="Statistics"
       aria-busy={!stats && !error}
-      className="rounded-3xl border border-stone-100 bg-white p-5 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900"
+      className="rounded-2xl bg-[#f4f4f6] p-5 dark:bg-zinc-900"
     >
       <header className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">How it&apos;s going</h2>
-        <span className="text-xs text-stone-500">last {stats?.days ?? 30} days</span>
+        <h2 className="text-[15px] font-semibold text-stone-900 dark:text-zinc-100">How it&apos;s going</h2>
+        <span className="text-xs text-[#6e6e73] dark:text-zinc-400">last {stats?.days ?? 30} days</span>
       </header>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
       {stats && <StatsBody stats={stats} />}
@@ -66,7 +66,7 @@ function StatsBody({ stats }: { stats: Stats }) {
       <div className="flex items-center gap-5">
         <div className="relative size-24 shrink-0">
           <svg viewBox="0 0 80 80" className="size-full -rotate-90" aria-hidden>
-            <circle cx={40} cy={40} r={r} fill="none" strokeWidth={9} className="stroke-stone-100 dark:stroke-zinc-800" />
+            <circle cx={40} cy={40} r={r} fill="none" strokeWidth={9} className="stroke-[#e5e5ea] dark:stroke-zinc-800" />
             {rate !== null && rate > 0 && (
               <circle
                 cx={40}
@@ -84,10 +84,10 @@ function StatsBody({ stats }: { stats: Stats }) {
             <span className="text-xl font-bold text-stone-800 dark:text-zinc-100">
               {rate === null ? "–" : `${Math.round(rate * 100)}%`}
             </span>
-            <span className="text-[10px] tracking-wide text-stone-500 uppercase">on time</span>
+            <span className="text-[10px] tracking-wide text-[#6e6e73] uppercase">on time</span>
           </div>
         </div>
-        <dl className="grid flex-1 grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <dl className="flex flex-1 flex-col gap-1.5 text-sm">
           {(
             [
               ["On time", stats.on_time, STATUS.on_time.className],
@@ -97,8 +97,8 @@ function StatsBody({ stats }: { stats: Stats }) {
             ] as const
           ).map(([label, value, dot]) => (
             <div key={label} className="flex items-center gap-2">
-              <span className={`size-2.5 rounded-full ${dot}`} aria-hidden />
-              <dt className="text-stone-500 dark:text-zinc-400">{label}</dt>
+              <span className={`size-2.5 shrink-0 rounded-full ${dot}`} aria-hidden />
+              <dt className="text-[#6e6e73] dark:text-zinc-400">{label}</dt>
               <dd className="ml-auto font-semibold text-stone-800 dark:text-zinc-100">{value}</dd>
             </div>
           ))}
@@ -110,14 +110,14 @@ function StatsBody({ stats }: { stats: Stats }) {
           🔥 {stats.streak}-day streak
         </span>
         {stats.avg_postponed !== null && (
-          <span className="rounded-full bg-stone-100 px-3 py-1 text-stone-600 dark:bg-zinc-800 dark:text-zinc-300">
+          <span className="rounded-full bg-white px-3 py-1 text-stone-700 dark:bg-zinc-800 dark:text-zinc-300">
             postponed {stats.avg_postponed}× on average
           </span>
         )}
       </div>
 
       <figure className="flex flex-col gap-2">
-        <figcaption className="text-xs font-medium text-stone-500">Last 7 days</figcaption>
+        <figcaption className="text-xs font-medium text-[#6e6e73]">Last 7 days</figcaption>
         <div className="flex h-24 items-end gap-2" aria-hidden>
           {stats.last_week.map((d) => (
             <div key={d.date} className="flex flex-1 flex-col items-center gap-1" title={describeDay(d)}>
@@ -129,13 +129,13 @@ function StatsBody({ stats }: { stats: Stats }) {
                     style={{ height: `${(d[s] / max) * 100}%` }}
                   />
                 ))}
-                {d.on_time + d.late + d.missed === 0 && <span className="h-[3px] rounded-full bg-stone-100 dark:bg-zinc-800" />}
+                {d.on_time + d.late + d.missed === 0 && <span className="h-[3px] rounded-full bg-[#e5e5ea] dark:bg-zinc-800" />}
               </div>
-              <span className="text-[10px] text-stone-400">{WEEKDAY.format(parseDay(d.date))}</span>
+              <span className="text-[10px] text-[#6e6e73]">{WEEKDAY.format(parseDay(d.date))}</span>
             </div>
           ))}
         </div>
-        <div className="flex gap-3 text-[11px] text-stone-500 dark:text-zinc-400">
+        <div className="flex gap-3 text-[11px] text-[#6e6e73] dark:text-zinc-400">
           {SERIES.map((s) => (
             <span key={s} className="flex items-center gap-1.5">
               <span className={`size-2 rounded-full ${STATUS[s].className}`} aria-hidden />

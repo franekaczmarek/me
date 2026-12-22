@@ -37,10 +37,9 @@ export async function fillLogin(page: Page, user = testUser) {
   await page.getByRole("button", { name: "Log in" }).click();
 }
 
-/** Jump to another app ("Tasks", "Life") through the app switcher in the header. */
+/** Jump to another app ("Tasks", "Life") through the sidebar's list of apps. */
 export async function switchApp(page: Page, name: string) {
-  await page.getByRole("button", { name: "Switch app" }).click();
-  await page.getByRole("link", { name: new RegExp(`^${name}\\b`) }).click();
+  await page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name }).click();
 }
 
 /** Access token of the logged-in session (supabase-js keeps it in localStorage). */

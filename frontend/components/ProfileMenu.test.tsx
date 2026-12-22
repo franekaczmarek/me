@@ -7,17 +7,23 @@ import { ProfileMenu } from "./ProfileMenu";
 
 vi.mock("@/lib/supabase", async () => ({ supabase: (await import("@/test/mocks")).supabaseMock }));
 
-async function renderMenu() {
+async function renderMenu(placement?: "up" | "down") {
   setSession(fakeSession("franek@example.com"));
   render(
     <AuthProvider>
-      <ProfileMenu />
+      <ProfileMenu placement={placement} />
     </AuthProvider>,
   );
   return screen.findByRole("button", { name: "Profile menu" });
 }
 
 describe("ProfileMenu", () => {
+  it("shows the email next to the initial in the sidebar's row", async () => {
+    const button = await renderMenu("up");
+    expect(await screen.findByText("franek@example.com")).toBeInTheDocument();
+    expect(button).toHaveTextContent("F");
+  });
+
   it("shows the user's initial and is closed by default", async () => {
     const button = await renderMenu();
     expect(await screen.findByText("F")).toBeInTheDocument();

@@ -91,10 +91,10 @@ export function SmartAdd({ today, onAdded }: Props) {
   return (
     <section
       aria-label="Quick add"
-      className="rounded-3xl border border-stone-100 bg-white p-3 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900"
+      className="rounded-xl bg-[#f4f4f6] px-2 py-1 dark:bg-zinc-900"
     >
       <form onSubmit={read} className="flex items-center gap-2">
-        <span aria-hidden className="pl-2 text-lg">
+        <span aria-hidden className="pl-2 text-[15px]">
           ✨
         </span>
         <input
@@ -104,12 +104,12 @@ export function SmartAdd({ today, onAdded }: Props) {
           disabled={pending !== null}
           onChange={(e) => setText(e.target.value)}
           placeholder="Type tasks… e.g. dentist tomorrow at 3pm, important; call mum on Friday"
-          className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-stone-800 outline-none placeholder:text-stone-400 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+          className="min-h-10 min-w-0 flex-1 bg-transparent px-1 text-sm text-stone-800 outline-none placeholder:text-[#8e8e93] dark:text-zinc-100 dark:placeholder:text-zinc-500"
         />
         <button
           type="submit"
           disabled={!text.trim() || pending !== null}
-          className="rounded-full bg-gradient-to-r from-[#ff7a6b] to-[#ffa36c] px-4 py-1.5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(255,122,107,0.3)] transition hover:-translate-y-0.5 disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0"
+          className="h-8 rounded-lg bg-[#ff6b57] px-3 text-[13px] font-semibold text-white hover:bg-[#f25a46] disabled:bg-transparent disabled:text-[#8e8e93] dark:disabled:text-zinc-500"
         >
           {pending === "reading" ? "Reading…" : "Read"}
         </button>
@@ -130,7 +130,7 @@ export function SmartAdd({ today, onAdded }: Props) {
       )}
 
       {drafts && (
-        <div className="mt-3 flex flex-col gap-2 px-2 pb-1">
+        <div className="mt-1 flex flex-col gap-2 px-1 pb-2">
           {warnings.map((w) => (
             <p key={w} className="text-xs text-[#9a7414]">
               ⚠️ {w}
@@ -165,7 +165,7 @@ export function SmartAdd({ today, onAdded }: Props) {
                 type="button"
                 onClick={() => add(drafts)}
                 disabled={pending !== null || drafts.some((d) => !d.title.trim())}
-                className="rounded-full bg-gradient-to-r from-[#ff7a6b] to-[#ffa36c] px-5 py-1.5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(255,122,107,0.35)] transition hover:-translate-y-0.5 disabled:opacity-50"
+                className="h-9 rounded-[10px] bg-[#ff6b57] px-3.5 text-[13px] font-semibold text-white hover:bg-[#f25a46] disabled:opacity-50"
               >
                 {pending === "adding" ? "Adding…" : `Add ${drafts.length} task${drafts.length === 1 ? "" : "s"}`}
               </button>
@@ -190,7 +190,7 @@ function DraftRow({
 }) {
   const color = PRIORITY_COLOR[draft.priority];
   return (
-    <li className="flex flex-col gap-2 rounded-2xl bg-stone-50 p-3 dark:bg-zinc-800/60">
+    <li className="flex flex-col gap-2 rounded-xl bg-white p-3 dark:bg-zinc-950">
       <div className="flex items-center gap-2">
         <button
           type="button"

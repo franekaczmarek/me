@@ -53,16 +53,16 @@ export function RoutinesCard({ onChanged }: { onChanged: () => void }) {
   return (
     <section
       aria-label="Routines"
-      className="rounded-3xl border border-stone-100 bg-white p-4 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900"
+      className="rounded-2xl bg-[#f4f4f6] p-4 dark:bg-zinc-900"
     >
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-baseline justify-between px-3 text-left"
+        className="flex min-h-8 w-full items-baseline justify-between px-1 text-left"
       >
-        <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Routines</h2>
-        <span className="flex items-center gap-2 text-xs text-stone-500">
+        <h2 className="text-[15px] font-semibold text-stone-900 dark:text-zinc-100">Routines</h2>
+        <span className="flex items-center gap-2 text-xs text-[#6e6e73] dark:text-zinc-400">
           {routines ? `${active} active` : ""}
           <span className={`inline-block transition-transform ${open ? "rotate-180" : ""}`} aria-hidden>
             ▾

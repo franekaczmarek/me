@@ -10,6 +10,14 @@ describe("apps registry", () => {
     }
   });
 
+  it("puts at most 4 sections of each app on the phone's bottom bar", () => {
+    for (const app of APPS) {
+      const primary = app.tabs.filter((t) => t.primary).length;
+      expect(primary).toBeGreaterThan(0);
+      expect(primary).toBeLessThanOrEqual(4);
+    }
+  });
+
   it("finds the app of a page, but not of the launcher, settings or a look-alike path", () => {
     expect(appFor("/tasks/calendar")?.id).toBe("tasks");
     expect(appFor("/tasks")?.id).toBe("tasks");
@@ -20,7 +28,7 @@ describe("apps registry", () => {
   });
 
   it("marks the current tab, including nested pages", () => {
-    const calendar = { href: ROUTES.calendar, label: "Calendar" };
+    const calendar = { href: ROUTES.calendar, label: "Calendar", icon: "calendar" as const };
     expect(isActiveTab("/tasks/calendar", calendar)).toBe(true);
     expect(isActiveTab("/tasks/calendar/2026", calendar)).toBe(true);
     expect(isActiveTab("/tasks/calendarx", calendar)).toBe(false);

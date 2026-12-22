@@ -28,7 +28,7 @@ test("the timeline shows the user's events and their details", async ({ page, re
 
     // Birth date set in Settings drives the initial view.
     await page.getByRole("button", { name: "Profile menu" }).click();
-    await page.getByRole("banner").getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("group", { name: "Account" }).getByRole("link", { name: "Settings" }).click();
     await page.getByLabel("Birth date").fill("1990-03-04");
     await page.getByRole("button", { name: "Save profile" }).click();
     await expect(page.getByText("Profile saved.")).toBeVisible();

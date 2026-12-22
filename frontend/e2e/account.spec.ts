@@ -27,7 +27,7 @@ test("navigates between apps and their tabs", async ({ page }) => {
   await switchApp(page, "Life");
   await expect(page).toHaveURL(/\/life\/timeline$/);
   await expect(page.getByRole("navigation", { name: "Life tabs" }).getByRole("link", { name: "Timeline" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Switch app" })).toHaveText("Life");
+  await expect(page.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: "Life" })).toHaveAttribute("aria-current", "true");
 
   await page.getByRole("link", { name: "Me home" }).click();
   await expect(page).toHaveURL(LAUNCHER_URL);
@@ -65,7 +65,7 @@ test("old module URLs open the module in its app", async ({ page }) => {
 test("settings show the account and a backend that accepts the real token", async ({ page }) => {
   await logIn(page);
   await page.getByRole("button", { name: "Profile menu" }).click();
-  await expect(page.getByText(testUser.email)).toBeVisible();
+  await expect(page.getByRole("group", { name: "Account" }).getByText(testUser.email)).toBeVisible();
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/settings$/);
   // Full stack: Supabase-issued JWT verified by FastAPI via JWKS.

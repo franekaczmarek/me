@@ -103,7 +103,7 @@ export function TimelineModule() {
     panel?.mode === "view" || panel?.mode === "edit" ? data.events.find((e) => e.id === panel.id) : undefined;
 
   return (
-    <div className="flex flex-1 flex-col gap-4 bg-[#faf7f2] p-4 md:flex-row md:p-6 dark:bg-zinc-950">
+    <div className="flex flex-1 flex-col gap-4 p-4 md:flex-row md:p-6 dark:bg-zinc-950">
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <button

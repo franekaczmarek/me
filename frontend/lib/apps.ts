@@ -1,7 +1,17 @@
 // The apps of the "Me" ecosystem: the launcher, the app switcher and each app's tabs read from here.
 // Add a new app (or a tab of an app) here.
 
-export type AppTab = { href: string; label: string };
+import type { IconName } from "@/components/Icon";
+
+export type AppTab = {
+  href: string;
+  label: string;
+  icon: IconName;
+  /** Icon colour in the sidebar (default: the app's colour). */
+  color?: string;
+  /** One of the (at most 4) sections on the phone's bottom bar; the rest sit under "More". */
+  primary?: boolean;
+};
 
 export type MeApp = {
   id: string;
@@ -39,12 +49,12 @@ export const APPS: MeApp[] = [
     name: "Tasks",
     description: "Your days, calendar and inbox in one plan.",
     icon: "✅",
-    color: "#ff7a6b",
+    color: "#ff6b57",
     href: ROUTES.todo,
     tabs: [
-      { href: ROUTES.todo, label: "To-do" },
-      { href: ROUTES.calendar, label: "Calendar" },
-      { href: ROUTES.mail, label: "Mail" },
+      { href: ROUTES.todo, label: "To-do", icon: "todo", primary: true },
+      { href: ROUTES.calendar, label: "Calendar", icon: "calendar", color: "#4f8ef7", primary: true },
+      { href: ROUTES.mail, label: "Mail", icon: "mail", color: "#a37cf0", primary: true },
     ],
   },
   {
@@ -54,7 +64,7 @@ export const APPS: MeApp[] = [
     icon: "🌿",
     color: "#9b87f5",
     href: ROUTES.timeline,
-    tabs: [{ href: ROUTES.timeline, label: "Timeline" }],
+    tabs: [{ href: ROUTES.timeline, label: "Timeline", icon: "timeline", primary: true }],
   },
   {
     id: "budget",
@@ -62,18 +72,18 @@ export const APPS: MeApp[] = [
     name: "Budget",
     description: "Where your money comes from and goes.",
     icon: "💰",
-    color: "#f2c14e",
+    color: "#34c38f",
     href: ROUTES.overview,
     tabs: [
-      { href: ROUTES.overview, label: "Overview" },
-      { href: ROUTES.transactions, label: "Transactions" },
-      { href: ROUTES.plan, label: "Year plan" },
-      { href: ROUTES.recurring, label: "Bills & income" },
-      { href: ROUTES.loans, label: "Loans" },
-      { href: ROUTES.investments, label: "Investments" },
-      { href: ROUTES.import, label: "Import" },
-      { href: ROUTES.accounts, label: "Accounts" },
-      { href: ROUTES.categories, label: "Categories" },
+      { href: ROUTES.overview, label: "Overview", icon: "overview", primary: true },
+      { href: ROUTES.transactions, label: "Transactions", icon: "transactions", color: "#4f8ef7", primary: true },
+      { href: ROUTES.plan, label: "Year plan", icon: "plan", color: "#a37cf0", primary: true },
+      { href: ROUTES.recurring, label: "Bills & income", icon: "recurring", color: "#f2b33d", primary: true },
+      { href: ROUTES.loans, label: "Loans", icon: "loans", color: "#ff6b57" },
+      { href: ROUTES.investments, label: "Investments", icon: "investments", color: "#2bb5c4" },
+      { href: ROUTES.import, label: "Import", icon: "import", color: "#8e8e93" },
+      { href: ROUTES.accounts, label: "Accounts", icon: "accounts", color: "#8e8e93" },
+      { href: ROUTES.categories, label: "Categories", icon: "categories", color: "#f27fb2" },
     ],
   },
 ];

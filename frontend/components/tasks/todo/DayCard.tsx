@@ -40,39 +40,35 @@ export function DayCard({ day, today, onToggle, onOpen, onMove, onSkip, onAdd, r
       aria-label={`${name}, ${date}`}
       data-day={day.date}
       data-drop-date={day.is_overdue ? undefined : day.date}
-      className={`rounded-3xl border p-4 shadow-[0_8px_30px_rgba(120,100,80,0.06)] transition-[box-shadow,background-color] ${
-        isOver ? "!bg-[#fff1ec] ring-2 ring-[#ffa36c] dark:!bg-[#2d211b]" : ""
-      } ${
-        day.is_today
-          ? "border-transparent bg-white ring-2 ring-[#ff7a6b] shadow-[0_10px_34px_rgba(255,122,107,0.22)] dark:bg-zinc-900"
-          : day.is_overdue
-            ? "border-[#ffd6cf] bg-[#fff6f4] dark:border-[#5a2f2a] dark:bg-[#2a1b19]"
-            : "border-stone-100 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+      className={`flex flex-col gap-2 rounded-2xl transition-[box-shadow,background-color] ${
+        isOver ? "bg-[#fff1ec] ring-2 ring-[#ffb3a3] dark:bg-[#2d211b] dark:ring-[#8a4a3d]" : ""
       }`}
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-2 px-3">
+      <header className="flex flex-wrap items-baseline justify-between gap-2 px-1">
         <div className="flex items-baseline gap-2">
-          <h2 className={`text-lg font-semibold ${day.is_today ? "text-[#e0574a]" : "text-stone-800 dark:text-zinc-100"}`}>
+          <h2 className={`text-[17px] font-semibold ${day.is_today ? "text-[#e8573f] dark:text-[#ff8a7a]" : "text-stone-900 dark:text-zinc-100"}`}>
             {name}
           </h2>
-          <span className="text-sm text-stone-500 dark:text-zinc-400">{date}</span>
+          <span className="text-[13px] text-[#6e6e73] dark:text-zinc-400">{date}</span>
           {day.is_overdue && (
-            <span className="rounded-full bg-[#ff7a6b] px-2 py-0.5 text-[11px] font-semibold text-white">Not done</span>
+            <span className="rounded-md bg-[#ff6b57] px-1.5 py-0.5 text-[11px] font-semibold text-white">Not done</span>
           )}
           {!day.is_work_day && !day.is_overdue && (
-            <span className="rounded-full bg-[#f2c14e]/20 px-2 py-0.5 text-[11px] font-medium text-[#9a7414]">Day off</span>
+            <span className="rounded-md bg-[#fdf3d8] px-1.5 py-0.5 text-[11px] font-medium text-[#8a6610] dark:bg-[#3a3016] dark:text-[#f2d27a]">
+              Day off
+            </span>
           )}
         </div>
-        <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-zinc-400">
+        <div className="ml-auto flex items-center gap-2 text-xs text-[#6e6e73] dark:text-zinc-400">
           {tasks.length > 0 && (
-            <span>
+            <span className="hidden sm:inline">
               {done}/{tasks.length} done
             </span>
           )}
           {!day.is_overdue && (
             <>
               <span
-                className={over ? "font-semibold text-[#e0574a]" : undefined}
+                className={over ? "font-semibold text-[#d9472f] dark:text-[#ff8a7a]" : undefined}
                 title={day.event_min ? `Tasks ${formatMinutes(day.planned_min)} + events ${formatMinutes(day.event_min)}` : undefined}
               >
                 {formatMinutes(used)} of {formatMinutes(day.capacity_min)}
@@ -83,18 +79,18 @@ export function DayCard({ day, today, onToggle, onOpen, onMove, onSkip, onAdd, r
                 aria-valuemin={0}
                 aria-valuemax={day.capacity_min}
                 aria-valuenow={used}
-                className="flex h-2 w-20 overflow-hidden rounded-full bg-stone-100 dark:bg-zinc-800"
+                className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-[#ececf0] sm:flex dark:bg-zinc-800"
               >
                 {eventFill > 0 && (
                   <span
                     data-testid="event-time"
                     className="block h-full transition-[width] duration-300"
-                    style={{ width: `${eventFill * 100}%`, background: over ? "#ff7a6b" : "#9b87f5" }}
+                    style={{ width: `${eventFill * 100}%`, background: over ? "#ff6b57" : "#9b87f5" }}
                   />
                 )}
                 <span
                   className="block h-full rounded-r-full transition-[width] duration-300"
-                  style={{ width: `${taskFill * 100}%`, background: over ? "#ff7a6b" : "#4cc9a0" }}
+                  style={{ width: `${taskFill * 100}%`, background: over ? "#ff6b57" : "#34c38f" }}
                 />
               </span>
             </>
@@ -103,7 +99,7 @@ export function DayCard({ day, today, onToggle, onOpen, onMove, onSkip, onAdd, r
       </header>
 
       {day.events.length > 0 && (
-        <ul aria-label="Events" className="mt-2 flex flex-wrap gap-1.5 px-3">
+        <ul aria-label="Events" className="flex flex-wrap gap-1.5 px-1">
           {day.events.map((event) => (
             <li key={event.id}>
               <Link
@@ -123,23 +119,33 @@ export function DayCard({ day, today, onToggle, onOpen, onMove, onSkip, onAdd, r
         </ul>
       )}
 
-      {tasks.length > 0 && (
-        <ul className="mt-2 flex flex-col">
-          {tasks.map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              today={today}
-              overdue={day.is_overdue}
-              onToggle={onToggle}
-              onOpen={onOpen}
-              onMove={onMove}
-              onSkip={onSkip}
-            />
-          ))}
-        </ul>
-      )}
-      {!day.is_overdue && <QuickAdd label={`Add a task on ${name}`} onAdd={(title) => onAdd(title, day.date)} />}
+      <div
+        className={`overflow-hidden rounded-[14px] border bg-white dark:bg-zinc-900 ${
+          day.is_overdue ? "border-[#ffd6cf] dark:border-[#5a2f2a]" : "border-[#ececf0] dark:border-zinc-800"
+        }`}
+      >
+        {tasks.length > 0 && (
+          <ul className="divide-y divide-[#f0f0f3] dark:divide-zinc-800">
+            {tasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                today={today}
+                overdue={day.is_overdue}
+                onToggle={onToggle}
+                onOpen={onOpen}
+                onMove={onMove}
+                onSkip={onSkip}
+              />
+            ))}
+          </ul>
+        )}
+        {!day.is_overdue && (
+          <div className={tasks.length > 0 ? "border-t border-[#f0f0f3] dark:border-zinc-800" : undefined}>
+            <QuickAdd label={`Add a task on ${name}`} onAdd={(title) => onAdd(title, day.date)} />
+          </div>
+        )}
+      </div>
     </section>
   );
 }

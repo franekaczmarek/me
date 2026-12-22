@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { supabase } from "@/lib/supabase";
 
-export function ProfileMenu() {
+/** "down": the round avatar of the phone's top bar; "up": the sidebar's profile row, menu opening above it. */
+export function ProfileMenu({ placement = "down" }: { placement?: "down" | "up" }) {
   const { session } = useAuth();
   const email = session?.user.email ?? "";
   const [open, setOpen] = useState(false);
@@ -28,19 +29,32 @@ export function ProfileMenu() {
         onClick={() => setOpen((o) => !o)}
         aria-label="Profile menu"
         aria-expanded={open}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-200 text-sm font-semibold text-zinc-700 hover:bg-zinc-300 dark:bg-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-600"
+        className={
+          placement === "up"
+            ? "flex w-full min-h-11 items-center gap-2.5 rounded-[9px] px-2.5 text-left text-[13px] text-stone-800 hover:bg-black/[.04] dark:text-zinc-200 dark:hover:bg-white/[.06]"
+            : "flex h-9 w-9 items-center justify-center rounded-full"
+        }
       >
-        {email.charAt(0).toUpperCase() || "?"}
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e5e5ea] text-xs font-semibold text-stone-700 dark:bg-zinc-700 dark:text-zinc-100">
+          {email.charAt(0).toUpperCase() || "?"}
+        </span>
+        {placement === "up" && <span className="min-w-0 truncate">{email}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-2 w-56 overflow-hidden rounded-md border border-zinc-200 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
-          <p className="truncate border-b border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-700">
+        <div
+          role="group"
+          aria-label="Account"
+          className={`absolute z-40 w-56 overflow-hidden rounded-xl border border-[#e6e6ea] bg-white py-1 shadow-[0_8px_30px_rgba(0,0,0,0.12)] dark:border-zinc-700 dark:bg-zinc-900 ${
+            placement === "up" ? "bottom-full left-0 mb-2" : "right-0 mt-2"
+          }`}
+        >
+          <p className="truncate border-b border-[#e6e6ea] px-4 py-2 text-xs text-[#6e6e73] dark:border-zinc-700 dark:text-zinc-400">
             {email}
           </p>
           <Link
             href="/settings"
             onClick={() => setOpen(false)}
-            className="block px-4 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            className="block px-4 py-2.5 text-sm hover:bg-[#f4f4f6] dark:hover:bg-zinc-800"
           >
             Settings
           </Link>
@@ -48,7 +62,7 @@ export function ProfileMenu() {
           <button
             type="button"
             onClick={() => supabase.auth.signOut()}
-            className="block w-full px-4 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            className="block w-full px-4 py-2.5 text-left text-sm hover:bg-[#f4f4f6] dark:hover:bg-zinc-800"
           >
             Log out
           </button>
