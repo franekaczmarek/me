@@ -205,7 +205,7 @@ export function SuggestDialog({ today, onClose, onApplied }: Props) {
                   type="button"
                   onClick={apply}
                   disabled={applying || (accepted.length === 0 && !(forget && unchecked.length))}
-                  className="rounded-full bg-gradient-to-r from-[#ff7a6b] to-[#ffa36c] px-5 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(255,122,107,0.35)] transition hover:-translate-y-0.5 disabled:opacity-50"
+                  className="h-9 rounded-[10px] bg-[#ff6b57] px-3.5 text-[13px] font-semibold text-white hover:bg-[#f25a46] disabled:opacity-40"
                 >
                   {applying ? "Adding…" : accepted.length ? `Add ${accepted.length} task${accepted.length === 1 ? "" : "s"}` : "Save choices"}
                 </button>

@@ -2,20 +2,18 @@
 
 import { countdown, monthTitle, shortDay, when } from "@/lib/tasks/calendar/format";
 import type { MonthSummary, Upcoming } from "@/lib/tasks/calendar/types";
-import { withAlpha } from "@/lib/colors";
 import { formatMinutes } from "@/lib/tasks/todo/format";
 
-const card =
-  "rounded-3xl border border-stone-100 bg-white p-5 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900";
+const card = "rounded-2xl bg-[#f4f4f6] p-5 dark:bg-zinc-900";
 
 export function SummaryCard({ summary }: { summary: MonthSummary | null }) {
   return (
     <section aria-label="Month summary" className={card}>
-      <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">
+      <h2 className="text-[15px] font-semibold text-stone-900 dark:text-zinc-100">
         {summary ? monthTitle(summary.month) : "This month"}
       </h2>
       {!summary ? (
-        <p className="mt-2 text-sm text-stone-500">Loading…</p>
+        <p className="mt-2 text-sm text-[#6e6e73]">Loading…</p>
       ) : (
         <>
           <div className="mt-3 grid grid-cols-3 gap-2">
@@ -28,7 +26,7 @@ export function SummaryCard({ summary }: { summary: MonthSummary | null }) {
             <Row label="Tasks still open" value={summary.tasks_open} dot="#56a8f5" />
             {summary.tasks_overdue > 0 && <Row label="Overdue" value={summary.tasks_overdue} dot="#e0475e" />}
           </dl>
-          <p className="mt-3 text-xs text-stone-500">
+          <p className="mt-3 text-xs text-[#6e6e73]">
             {summary.busiest_day
               ? `Busiest day: ${shortDay(summary.busiest_day)} (${summary.busiest_day_events} event${summary.busiest_day_events === 1 ? "" : "s"})`
               : "Nothing planned yet this month."}
@@ -41,9 +39,12 @@ export function SummaryCard({ summary }: { summary: MonthSummary | null }) {
 
 function Tile({ label, value, color }: { label: string; value: string; color: string }) {
   return (
-    <div className="rounded-2xl px-3 py-2" style={{ background: withAlpha(color, 0.14) }}>
-      <p className="text-lg font-semibold text-stone-800 tabular-nums dark:text-zinc-100">{value}</p>
-      <p className="text-[11px] text-stone-500 dark:text-zinc-400">{label}</p>
+    <div className="min-w-0 rounded-xl bg-white px-2.5 py-2 dark:bg-zinc-950">
+      <p className="text-base font-semibold whitespace-nowrap text-stone-900 tabular-nums dark:text-zinc-100">{value}</p>
+      <p className="flex items-center gap-1 text-[11px] text-[#6e6e73] dark:text-zinc-400">
+        <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: color }} />
+        {label}
+      </p>
     </div>
   );
 }
@@ -62,13 +63,13 @@ export function UpcomingCard({ upcoming, onOpen }: { upcoming: Upcoming[] | null
   return (
     <section aria-label="Upcoming" className={card}>
       <header className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Upcoming</h2>
-        <span className="text-xs text-stone-500">next 30 days</span>
+        <h2 className="text-[15px] font-semibold text-stone-900 dark:text-zinc-100">Upcoming</h2>
+        <span className="text-xs text-[#6e6e73]">next 30 days</span>
       </header>
       {!upcoming ? (
-        <p className="mt-2 text-sm text-stone-500">Loading…</p>
+        <p className="mt-2 text-sm text-[#6e6e73]">Loading…</p>
       ) : upcoming.length === 0 ? (
-        <p className="mt-2 text-sm text-stone-500">Nothing coming up.</p>
+        <p className="mt-2 text-sm text-[#6e6e73]">Nothing coming up.</p>
       ) : (
         <ul className="mt-2 flex flex-col">
           {upcoming.map((item) => (
@@ -81,7 +82,7 @@ export function UpcomingCard({ upcoming, onOpen }: { upcoming: Upcoming[] | null
                 <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: item.color }} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-stone-800 dark:text-zinc-100">{item.title}</span>
-                  <span className="block text-xs text-stone-500">{when(item)}</span>
+                  <span className="block text-xs text-[#6e6e73]">{when(item)}</span>
                 </span>
                 {item.has_task && (
                   <span title="A task is planned for it" className="rounded-full bg-[#4cc9a0]/15 px-2 py-0.5 text-[11px] font-medium text-[#1f7a5c] dark:text-[#8fe3c6]">

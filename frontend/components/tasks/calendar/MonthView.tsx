@@ -37,10 +37,10 @@ export function MonthView({ month, today, occurrences, tasks, daysOff, onCreate,
   const dayOff = (day: string) => daysOff.find((d) => d.start_date <= day && d.end_date >= day);
 
   return (
-    <div role="grid" aria-label="Month" className="flex min-h-[36rem] flex-1 flex-col overflow-hidden rounded-3xl border border-stone-100 bg-white shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900">
-      <div role="row" className="grid grid-cols-7 border-b border-stone-100 dark:border-zinc-800">
+    <div role="grid" aria-label="Month" className="flex min-h-[36rem] flex-1 flex-col overflow-hidden rounded-[14px] border border-[#ececf0] bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <div role="row" className="grid grid-cols-7 border-b border-[#f0f0f3] dark:border-zinc-800">
         {WEEKDAYS.map((name) => (
-          <div role="columnheader" key={name} className="py-2 text-center text-[11px] font-semibold tracking-wide text-stone-400 uppercase">
+          <div role="columnheader" key={name} className="py-2 text-center text-[11px] font-semibold tracking-wide text-[#6e6e73] uppercase dark:text-zinc-400">
             {name}
           </div>
         ))}
@@ -49,7 +49,7 @@ export function MonthView({ month, today, occurrences, tasks, daysOff, onCreate,
         const segments = weekSegments(week, items);
         const hidden = hiddenPerDay(segments, LANES);
         return (
-          <div role="row" key={week[0]} className="relative min-h-[6.25rem] flex-1 border-b border-stone-100 last:border-b-0 dark:border-zinc-800">
+          <div role="row" key={week[0]} className="relative min-h-[6.25rem] flex-1 border-b border-[#f0f0f3] last:border-b-0 dark:border-zinc-800">
             <div className="absolute inset-0 grid grid-cols-7">
               {week.map((day) => {
                 const off = dayOff(day);
@@ -70,9 +70,9 @@ export function MonthView({ month, today, occurrences, tasks, daysOff, onCreate,
                       }}
                       className={`grid size-6 shrink-0 place-items-center rounded-full text-xs transition hover:bg-stone-100 dark:hover:bg-zinc-800 ${
                         day === today
-                          ? "font-semibold text-[#ff7a6b] ring-2 ring-[#ff7a6b]"
+                          ? "bg-[#ff6b57] font-semibold text-white hover:bg-[#f25a46] dark:hover:bg-[#f25a46]"
                           : outside
-                            ? "text-stone-300 dark:text-zinc-600"
+                            ? "text-[#aeaeb2] dark:text-zinc-600"
                             : "text-stone-600 dark:text-zinc-300"
                       }`}
                     >
@@ -101,7 +101,7 @@ export function MonthView({ month, today, occurrences, tasks, daysOff, onCreate,
                     type="button"
                     onClick={() => onListDay(week[col])}
                     style={{ gridColumn: col + 1, gridRow: LANES + 2 }}
-                    className="pointer-events-auto mx-1 truncate rounded-full px-2 text-left text-[11px] font-medium text-stone-500 hover:bg-stone-100 dark:hover:bg-zinc-800"
+                    className="pointer-events-auto mx-1 truncate rounded-full px-2 text-left text-[11px] font-medium text-[#6e6e73] hover:bg-[#f4f4f6] dark:hover:bg-zinc-800"
                   >
                     +{count} more
                   </button>
@@ -125,7 +125,7 @@ function DayCell({ day, className, onClick, children }: { day: string; className
       data-day={day}
       data-drop-date={day}
       onClick={onClick}
-      className={`flex cursor-pointer items-start gap-1 border-r border-stone-100 p-1.5 last:border-r-0 hover:bg-stone-50/80 dark:border-zinc-800 dark:hover:bg-zinc-800/40 ${className} ${
+      className={`flex cursor-pointer items-start gap-1 border-r border-[#f0f0f3] p-1.5 last:border-r-0 hover:bg-stone-50/80 dark:border-zinc-800 dark:hover:bg-zinc-800/40 ${className} ${
         isOver ? "!bg-[#fff1ec] ring-2 ring-[#ffa36c] ring-inset dark:!bg-[#2d211b]" : ""
       }`}
     >
@@ -168,7 +168,7 @@ export function EventBar({ segment, onOpen, rowOffset = 2 }: { segment: Segment;
         className="pointer-events-auto mx-1 flex min-w-0 items-center gap-1.5 rounded-full px-1.5 text-left text-[11px] text-stone-700 hover:bg-stone-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
       >
         <span className="size-2 shrink-0 rounded-full" style={{ background: o.color }} />
-        <span className="shrink-0 text-stone-400 tabular-nums">{formatTime(o.start_time!)}</span>
+        <span className="shrink-0 text-[#6e6e73] tabular-nums dark:text-zinc-400">{formatTime(o.start_time!)}</span>
         <span className="truncate font-medium">
           {o.household_id && <span aria-hidden title="Shared with the household">👥 </span>}
           {o.title}

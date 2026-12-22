@@ -208,22 +208,22 @@ export function TimeGrid(props: Props) {
     <div
       role="grid"
       aria-label={days.length === 1 ? "Day" : "Week"}
-      className="flex flex-1 flex-col overflow-hidden rounded-3xl border border-stone-100 bg-white shadow-[0_8px_30px_rgba(120,100,80,0.06)] [--grid-line:#f1ece6] dark:border-zinc-800 dark:bg-zinc-900 dark:[--grid-line:#27272a]"
+      className="flex flex-1 flex-col overflow-hidden rounded-[14px] border border-[#ececf0] bg-white [--grid-line:#f0f0f3] dark:border-zinc-800 dark:bg-zinc-900 dark:[--grid-line:#27272a]"
     >
       {/* Day headers */}
-      <div role="row" className="grid border-b border-stone-100 dark:border-zinc-800" style={template}>
+      <div role="row" className="grid border-b border-[#f0f0f3] dark:border-zinc-800" style={template}>
         <div />
         {days.map((day) => {
           const off = dayOff(day);
           return (
             <div role="columnheader" key={day} aria-label={longDay(day)} className={`flex flex-col items-center gap-0.5 py-2 ${off ? "bg-[#f2c14e]/10" : ""}`}>
-              <span className="text-[11px] font-semibold tracking-wide text-stone-400 uppercase">{SHORT_WEEKDAY.format(new Date(`${day}T12:00:00`))}</span>
+              <span className="text-[11px] font-semibold tracking-wide text-[#6e6e73] uppercase dark:text-zinc-400">{SHORT_WEEKDAY.format(new Date(`${day}T12:00:00`))}</span>
               <button
                 type="button"
                 aria-label={`Show ${longDay(day)}`}
                 onClick={() => onShowDay?.(day)}
                 className={`grid size-8 place-items-center rounded-full text-base transition hover:bg-stone-100 dark:hover:bg-zinc-800 ${
-                  day === today ? "font-semibold text-[#ff7a6b] ring-2 ring-[#ff7a6b]" : "text-stone-700 dark:text-zinc-200"
+                  day === today ? "bg-[#ff6b57] font-semibold text-white hover:bg-[#f25a46] dark:hover:bg-[#f25a46]" : "text-stone-800 dark:text-zinc-200"
                 }`}
               >
                 {Number(day.slice(8))}
@@ -235,8 +235,8 @@ export function TimeGrid(props: Props) {
       </div>
 
       {/* All-day row */}
-      <div role="row" aria-label="All day" className="grid border-b border-stone-100 dark:border-zinc-800" style={template}>
-        <div className="self-center pr-2 text-right text-[10px] text-stone-400">all-day</div>
+      <div role="row" aria-label="All day" className="grid border-b border-[#f0f0f3] dark:border-zinc-800" style={template}>
+        <div className="self-center pr-2 text-right text-[10px] text-[#6e6e73] dark:text-zinc-400">all-day</div>
         <div className="relative" style={{ gridColumn: `2 / span ${days.length}` }}>
           <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
             {days.map((day) => (
@@ -259,7 +259,7 @@ export function TimeGrid(props: Props) {
         <div className="relative grid" style={{ ...template, height: 24 * HOUR_PX }}>
           <div className="relative">
             {HOURS.slice(1).map((h) => (
-              <span key={h} className="absolute right-2 -translate-y-1/2 text-[10px] text-stone-400 tabular-nums" style={{ top: h * HOUR_PX }}>
+              <span key={h} className="absolute right-2 -translate-y-1/2 text-[10px] text-[#6e6e73] dark:text-zinc-400 tabular-nums" style={{ top: h * HOUR_PX }}>
                 {String(h).padStart(2, "0")}:00
               </span>
             ))}
@@ -278,7 +278,7 @@ export function TimeGrid(props: Props) {
                 onPointerDown={(e) => {
                   if (e.target === e.currentTarget) begin(e, { kind: "create", dayIndex });
                 }}
-                className={`relative cursor-cell touch-pan-y border-l border-stone-100 select-none dark:border-zinc-800 ${off ? "bg-[#f2c14e]/5" : ""}`}
+                className={`relative cursor-cell touch-pan-y border-l border-[#f0f0f3] select-none dark:border-zinc-800 ${off ? "bg-[#f2c14e]/5" : ""}`}
                 style={{
                   backgroundImage: "linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px)",
                   backgroundSize: `100% ${HOUR_PX}px`,
@@ -290,8 +290,8 @@ export function TimeGrid(props: Props) {
                   <TimedEvent key={`${p.occurrence.id}-${p.occurrence.occurrence_date}`} placed={p} onOpen={onOpen} onPress={(e, kind, el) => begin(e, { kind, dayIndex, placed: p, el })} />
                 ))}
                 {day === today && (
-                  <div aria-label="Now" className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-[#ff7a6b]" style={{ top: now * PX }}>
-                    <span className="absolute -top-[5px] -left-[5px] size-3 rounded-full bg-[#ff7a6b]" />
+                  <div aria-label="Now" className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-[#ff6b57]" style={{ top: now * PX }}>
+                    <span className="absolute -top-[5px] -left-[5px] size-3 rounded-full bg-[#ff6b57]" />
                   </div>
                 )}
               </div>
@@ -301,7 +301,7 @@ export function TimeGrid(props: Props) {
             ref={ghost}
             aria-hidden
             data-testid="new-event-ghost"
-            className="pointer-events-none absolute z-20 hidden rounded-xl border-2 border-dashed border-[#ff7a6b] bg-[#ff7a6b]/15 px-2 py-1 text-[11px] font-semibold text-[#b8483b] dark:text-[#ffb3a9]"
+            className="pointer-events-none absolute z-20 hidden rounded-xl border-2 border-dashed border-[#ff7a6b] bg-[#ff6b57]/15 px-2 py-1 text-[11px] font-semibold text-[#b8483b] dark:text-[#ffb3a9]"
           />
         </div>
       </div>
@@ -318,7 +318,7 @@ function AllDayCell({ day, onClick }: { day: string; onClick: () => void }) {
       data-drop-date={day}
       aria-hidden
       onClick={onClick}
-      className={`cursor-pointer border-l border-stone-100 hover:bg-stone-50/80 dark:border-zinc-800 dark:hover:bg-zinc-800/40 ${
+      className={`cursor-pointer border-l border-[#f0f0f3] hover:bg-stone-50/80 dark:border-zinc-800 dark:hover:bg-zinc-800/40 ${
         isOver ? "!bg-[#fff1ec] ring-2 ring-[#ffa36c] ring-inset dark:!bg-[#2d211b]" : ""
       }`}
     />

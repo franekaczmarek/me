@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
+import { pageEyebrow, pageTitle, panel, primary, secondary } from "@/components/styles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Message } from "@/components/ui";
 import { calendarApi, type DayOff } from "@/lib/tasks/calendar/api";
@@ -69,12 +71,9 @@ type Panel =
 
 type Data = { occurrences: Occurrence[]; tasks: Task[]; daysOff: DayOff[] };
 
-const panelCard =
-  "flex flex-col gap-4 rounded-3xl border border-stone-100 bg-white p-5 shadow-[0_8px_30px_rgba(120,100,80,0.08)] dark:border-zinc-800 dark:bg-zinc-900";
-const secondary =
-  "rounded-full border border-stone-200 bg-white px-4 py-2 text-sm font-medium text-stone-700 shadow-sm transition hover:-translate-y-0.5 hover:shadow dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200";
+const panelCard = `flex flex-col gap-4 p-5 ${panel}`;
 const round =
-  "grid size-9 place-items-center rounded-full text-lg text-stone-600 transition hover:bg-white hover:shadow-sm dark:text-zinc-300 dark:hover:bg-zinc-900";
+  "grid size-9 place-items-center rounded-[10px] text-lg text-stone-700 hover:bg-[#f4f4f6] dark:text-zinc-300 dark:hover:bg-zinc-800";
 
 /** A Google-Calendar-like calendar: the month grid in the middle, a month summary and upcoming events on the right. */
 export function CalendarModule() {
@@ -250,50 +249,63 @@ export function CalendarModule() {
 
   return (
     <DragProvider onDrop={moveTask}>
-      <div className="flex flex-1 flex-col gap-4 bg-[#faf7f2] p-4 md:flex-row md:p-6 dark:bg-zinc-950">
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setCursor(today)} className={secondary}>
-              Today
-            </button>
-            <div className="flex items-center">
-              <button type="button" aria-label={`Previous ${unit}`} onClick={() => setCursor(step(view, cursor, -1))} className={round}>
-                ‹
-              </button>
-              <button type="button" aria-label={`Next ${unit}`} onClick={() => setCursor(step(view, cursor, 1))} className={round}>
-                ›
-              </button>
-            </div>
-            <h1 className="mr-auto text-xl font-semibold text-stone-800 dark:text-zinc-100">{title}</h1>
-            <div role="group" aria-label="View" className="flex rounded-full bg-stone-100 p-1 dark:bg-zinc-800">
-              {VIEWS.map((v) => (
-                <button
-                  key={v.value}
-                  type="button"
-                  aria-pressed={view === v.value}
-                  onClick={() => setView(v.value)}
-                  className={`rounded-full px-3 py-1 text-sm font-medium transition ${
-                    view === v.value ? "bg-white text-stone-800 shadow-sm dark:bg-zinc-950 dark:text-zinc-100" : "text-stone-500 hover:text-stone-700 dark:text-zinc-400"
-                  }`}
-                >
-                  {v.label}
-                </button>
-              ))}
+      <div className="flex flex-1 flex-col gap-6 px-4 py-5 md:flex-row md:gap-8 md:px-10 md:py-9">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <header className="flex flex-wrap items-end gap-x-2 gap-y-3">
+            <div className="mr-auto">
+              <p className={pageEyebrow}>Calendar</p>
+              <h1 className={pageTitle}>{title}</h1>
             </div>
             <button
               type="button"
               onClick={() => setPanel({ mode: "new", defaults: { date: first <= today && today <= last ? today : view === "month" ? month : cursor } })}
-              className="rounded-full bg-gradient-to-r from-[#ff7a6b] to-[#ffa36c] px-5 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(255,122,107,0.35)] transition hover:-translate-y-0.5"
+              className={primary}
             >
               New event
             </button>
-            <button type="button" onClick={() => setSuggesting(true)} className={secondary}>
-              ✨ Prepare tasks
-            </button>
-            <button type="button" aria-label="Work schedule and days off" title="Work schedule and days off" onClick={() => setPanel({ mode: "settings" })} className={round}>
-              ⚙
-            </button>
-          </div>
+            <div className="flex w-full flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setCursor(today)} className={secondary}>
+                Today
+              </button>
+              <div className="flex items-center">
+                <button type="button" aria-label={`Previous ${unit}`} onClick={() => setCursor(step(view, cursor, -1))} className={round}>
+                  ‹
+                </button>
+                <button type="button" aria-label={`Next ${unit}`} onClick={() => setCursor(step(view, cursor, 1))} className={round}>
+                  ›
+                </button>
+              </div>
+              <div role="group" aria-label="View" className="flex rounded-[10px] bg-[#ececf0] p-0.5 dark:bg-zinc-800">
+                {VIEWS.map((v) => (
+                  <button
+                    key={v.value}
+                    type="button"
+                    aria-pressed={view === v.value}
+                    onClick={() => setView(v.value)}
+                    className={`h-8 rounded-[8px] px-3 text-[13px] font-medium transition ${
+                      view === v.value
+                        ? "bg-white text-stone-900 shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:bg-zinc-950 dark:text-zinc-100"
+                        : "text-[#6e6e73] hover:text-stone-900 dark:text-zinc-400"
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => setSuggesting(true)} className={secondary}>
+                ✨ Prepare tasks
+              </button>
+              <button
+                type="button"
+                aria-label="Work schedule and days off"
+                title="Work schedule and days off"
+                onClick={() => setPanel({ mode: "settings" })}
+                className={round}
+              >
+                <Icon name="settings" />
+              </button>
+            </div>
+          </header>
           <SmartEventAdd today={today} onAdded={() => reload().catch(() => {})} />
           {actionError && <Message kind="error">{actionError}</Message>}
           {!data ? null : view === "month" ? (
@@ -329,14 +341,14 @@ export function CalendarModule() {
             />
           )}
           {!data && (
-            <p className="p-6 text-sm text-stone-500">Loading your calendar…</p>
+            <p className="p-6 text-sm text-[#6e6e73]">Loading your calendar…</p>
           )}
         </div>
 
-        <div ref={sideRef} className="flex w-full scroll-mt-4 flex-col gap-4 md:w-96">
+        <div ref={sideRef} className="flex w-full scroll-mt-4 flex-col gap-4 md:w-80 md:shrink-0">
           {panel?.mode === "new" || panel?.mode === "edit" ? (
             <aside aria-label={panel.mode === "new" ? "New event" : "Edit event"} className={panelCard}>
-              <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase">{panel.mode === "new" ? "New event" : "Edit event"}</p>
+              <p className="text-xs font-semibold tracking-wide text-[#6e6e73] uppercase dark:text-zinc-400">{panel.mode === "new" ? "New event" : "Edit event"}</p>
               <EventForm
                 key={panel.mode === "edit" ? panel.event.id : `new-${panel.defaults.date}-${panel.defaults.startTime}-${panel.defaults.endTime}`}
                 event={panel.mode === "edit" ? panel.event : undefined}
@@ -358,7 +370,7 @@ export function CalendarModule() {
             </aside>
           ) : panel?.mode === "task" ? (
             <aside aria-label="Edit task" className={panelCard}>
-              <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase">Edit task</p>
+              <p className="text-xs font-semibold tracking-wide text-[#6e6e73] uppercase dark:text-zinc-400">Edit task</p>
               <TaskForm
                 key={panel.task.id}
                 task={panel.task}
@@ -421,22 +433,22 @@ function DayPanel({ day, today, occurrences, tasks, onToggleTask, onOpenTask, on
   return (
     <aside aria-label={longDay(day)} className={panelCard}>
       <header className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">{longDay(day)}</h2>
-        <button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-2 text-stone-400 hover:bg-stone-100 dark:hover:bg-zinc-800">
+        <h2 className="text-[15px] font-semibold text-stone-900 dark:text-zinc-100">{longDay(day)}</h2>
+        <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-lg text-lg text-[#6e6e73] hover:bg-[#f4f4f6] dark:hover:bg-zinc-800">
           ×
         </button>
       </header>
       {occurrences.length === 0 && tasks.length === 0 ? (
-        <p className="text-sm text-stone-500">Nothing planned.</p>
+        <p className="text-sm text-[#6e6e73]">Nothing planned.</p>
       ) : (
         <ul className="flex flex-col">
           {occurrences.map((o) => (
             <li key={`${o.id}-${o.occurrence_date}`}>
-              <button type="button" onClick={() => onOpen(o)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-stone-50 dark:hover:bg-zinc-800/60">
-                <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: o.color }} />
+              <button type="button" onClick={() => onOpen(o)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-[#f7f7f9] dark:hover:bg-zinc-800/60">
+                <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: o.color }} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-stone-800 dark:text-zinc-100">{o.title}</span>
-                  <span className="block text-xs text-stone-500">
+                  <span className="block text-xs text-[#6e6e73] dark:text-zinc-400">
                     {o.all_day ? "All day" : `${formatTime(o.start_time!)} – ${formatTime(o.end_time!)}`}
                     {o.location && ` · ${o.location}`}
                   </span>
