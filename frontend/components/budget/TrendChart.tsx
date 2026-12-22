@@ -76,7 +76,7 @@ export function TrendChart({ points, currency }: { points: TrendPoint[]; currenc
           type="button"
           aria-pressed={table}
           onClick={() => setTable((t) => !t)}
-          className="text-xs font-medium text-stone-500 hover:text-[#e0574a] dark:text-zinc-400"
+          className="text-xs font-medium text-[#6e6e73] hover:text-[#d9472f] dark:text-zinc-400"
         >
           {table ? "Chart" : "Table"}
         </button>
@@ -85,7 +85,7 @@ export function TrendChart({ points, currency }: { points: TrendPoint[]; currenc
       {table ? (
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs text-stone-500 dark:text-zinc-400">
+            <tr className="text-left text-xs text-[#6e6e73] dark:text-zinc-400">
               <th className="py-1 font-medium">Month</th>
               <th className="py-1 text-right font-medium">Income</th>
               <th className="py-1 text-right font-medium">Spending</th>

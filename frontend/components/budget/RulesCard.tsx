@@ -34,12 +34,12 @@ export function RulesCard({ ledger, categories }: { ledger: Ledger; categories: 
 
   return (
     <section aria-label="Rules" className={`${card} p-5`}>
-      <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Rules</h2>
-      <p className="mb-3 text-xs text-stone-500 dark:text-zinc-400">
+      <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Rules</h2>
+      <p className="mb-3 text-xs text-[#6e6e73] dark:text-zinc-400">
         Learned from imports: a transaction mentioning these words gets the category without asking.
       </p>
       {error && <p className={errorBox}>{error}</p>}
-      {rules && rules.length === 0 && <p className="text-sm text-stone-500 dark:text-zinc-400">None yet: they appear as you import statements.</p>}
+      {rules && rules.length === 0 && <p className="text-sm text-[#6e6e73] dark:text-zinc-400">None yet: they appear as you import statements.</p>}
       {rules && rules.length > 0 && (
         <ul className="flex flex-col divide-y divide-stone-100 dark:divide-zinc-800">
           {rules.map((rule) => (

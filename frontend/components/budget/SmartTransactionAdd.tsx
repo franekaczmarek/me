@@ -82,10 +82,10 @@ export function SmartTransactionAdd({
   return (
     <section
       aria-label="Quick add"
-      className="rounded-3xl border border-stone-100 bg-white p-3 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900"
+      className="rounded-xl bg-[#f4f4f6] px-2 py-1 dark:bg-zinc-900"
     >
       <form onSubmit={read} className="flex items-center gap-2">
-        <span aria-hidden className="pl-2 text-lg">
+        <span aria-hidden className="pl-2 text-[15px]">
           ✨
         </span>
         <input
@@ -93,21 +93,21 @@ export function SmartTransactionAdd({
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="e.g. biedronka 54,20 wczoraj, fuel 250 on Monday, salary 8450"
-          className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-stone-800 outline-none placeholder:text-stone-400 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+          className="min-h-10 min-w-0 flex-1 bg-transparent px-1 text-sm text-stone-800 outline-none placeholder:text-[#8e8e93] dark:text-zinc-100 dark:placeholder:text-zinc-500"
         />
-        <button type="submit" className={`${primary} px-4 py-1.5`} disabled={!text.trim() || pending !== null}>
+        <button type="submit" className="h-8 rounded-lg bg-[#ff6b57] px-3 text-[13px] font-semibold text-white hover:bg-[#f25a46] disabled:bg-transparent disabled:text-[#8e8e93] dark:disabled:text-zinc-500" disabled={!text.trim() || pending !== null}>
           {pending === "reading" ? "Reading…" : "Read"}
         </button>
       </form>
       {error && <p className={`${errorBox} mt-3`}>{error}</p>}
       {rows && (
-        <div className="mt-3 flex flex-col gap-2 px-2 pb-1">
+        <div className="mt-1 flex flex-col gap-2 px-1 pb-2">
           {warnings.map((w) => (
             <p key={w} className="text-xs text-[#9a7414] dark:text-[#f5d77a]">
               {w}
             </p>
           ))}
-          {rows.length === 0 && <p className="text-sm text-stone-500 dark:text-zinc-400">No transactions found in that note.</p>}
+          {rows.length === 0 && <p className="text-sm text-[#6e6e73] dark:text-zinc-400">No transactions found in that note.</p>}
           <ul aria-label="Drafts" className="flex flex-col divide-y divide-stone-100 dark:divide-zinc-800">
             {rows.map((r, i) => {
               const income = !r.amount.startsWith("-");
@@ -119,10 +119,10 @@ export function SmartTransactionAdd({
                     checked={r.include}
                     onChange={(e) => set(i, { include: e.target.checked })}
                   />
-                  <span className="w-24 shrink-0 text-xs text-stone-500 dark:text-zinc-400">{SHORT.format(new Date(`${r.date}T12:00:00`))}</span>
+                  <span className="w-24 shrink-0 text-xs text-[#6e6e73] dark:text-zinc-400">{SHORT.format(new Date(`${r.date}T12:00:00`))}</span>
                   <span className="min-w-32 flex-1 truncate text-sm text-stone-800 dark:text-zinc-100">
                     {r.description}
-                    {r.payee && r.payee !== r.description ? <span className="text-stone-500"> · {r.payee}</span> : null}
+                    {r.payee && r.payee !== r.description ? <span className="text-[#6e6e73]"> · {r.payee}</span> : null}
                   </span>
                   <span className="w-44 shrink-0">
                     <select

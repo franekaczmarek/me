@@ -87,8 +87,8 @@ function Lines({
 
   return (
     <section aria-label={title} className={`${card} p-5`}>
-      <header className={`${row} mb-2 text-xs font-medium text-stone-500 dark:text-zinc-400`}>
-        <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">{title}</h2>
+      <header className={`${row} mb-2 text-xs font-medium text-[#6e6e73] dark:text-zinc-400`}>
+        <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">{title}</h2>
         <span className="text-right">A month</span>
         <span className="hidden text-right sm:block">{income ? "This month" : "Spent this month"}</span>
         <span className="hidden text-right sm:block">{elapsed ? `Year so far (${elapsed === 1 ? "Jan" : `Jan–${monthName(elapsed)}`})` : "Year so far"}</span>
@@ -135,7 +135,7 @@ function Lines({
               <div className="mt-1.5">
                 <PlanBar actual={top.month_actual} planned={top.planned === "0.00" ? null : top.planned} label={`${top.name}: this month of plan`} />
               </div>
-              <p className="mt-1 flex flex-wrap justify-between gap-2 text-xs text-stone-500 dark:text-zinc-400">
+              <p className="mt-1 flex flex-wrap justify-between gap-2 text-xs text-[#6e6e73] dark:text-zinc-400">
                 <span>
                   {[
                     withSubs && `${formatMoney(withSubs, currency)} a month with subcategories`,
@@ -179,9 +179,9 @@ function Tile({ title, value, note, tone }: { title: string; value: string; note
   const color = tone === "bad" ? "text-[#c2412f] dark:text-[#ffb3a8]" : tone === "good" ? incomeText : "text-stone-800 dark:text-zinc-100";
   return (
     <div aria-label={title}>
-      <p className="text-xs font-medium text-stone-500 dark:text-zinc-400">{title}</p>
+      <p className="text-xs font-medium text-[#6e6e73] dark:text-zinc-400">{title}</p>
       <p className={`text-2xl font-semibold tabular-nums ${color}`}>{value}</p>
-      {note && <p className="text-xs text-stone-500 dark:text-zinc-400">{note}</p>}
+      {note && <p className="text-xs text-[#6e6e73] dark:text-zinc-400">{note}</p>}
     </div>
   );
 }
@@ -209,7 +209,7 @@ function Totals({ plan, currency }: { plan: YearPlan; currency: string }) {
         <Tile title="Left to save a month" value={formatMoney(t.savings, currency)} tone={savings < 0 ? "bad" : "good"} note={savings < 0 ? "Planned more than comes in" : `${formatMoney(fromCents(savings * 12), currency)} in the year`} />
         {plan.income.source === "contributions" ? (
           <div aria-label="Who puts in">
-            <p className="text-xs font-medium text-stone-500 dark:text-zinc-400">Who puts in</p>
+            <p className="text-xs font-medium text-[#6e6e73] dark:text-zinc-400">Who puts in</p>
             {plan.income.people.map((p) => (
               <p key={p.user_id} className="text-sm text-stone-700 dark:text-zinc-200">
                 <span aria-hidden className="mr-1 inline-block size-2 rounded-full" style={{ background: p.color }} />
@@ -257,7 +257,7 @@ function BothBudgets({ year, currency }: { year: number; currency: string }) {
   if (!sides || sides.length < 2) return null;
   return (
     <section aria-label="Both budgets" className={`${card} p-5`}>
-      <h2 className="mb-3 text-lg font-semibold text-stone-800 dark:text-zinc-100">Both budgets</h2>
+      <h2 className="mb-3 text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Both budgets</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         {sides.map((s) => (
           <div key={s.ledger_id} className="flex flex-col gap-1 rounded-2xl bg-stone-50 p-4 dark:bg-zinc-800/50" aria-label={s.name}>
@@ -364,7 +364,7 @@ export function YearPlanModule({ ledger, ledgers }: { ledger: Ledger; ledgers: L
           <button type="button" aria-label="Previous year" className={arrow} onClick={() => setYear((y) => y - 1)}>
             ‹
           </button>
-          <h2 className="min-w-16 text-center text-lg font-semibold text-stone-800 dark:text-zinc-100">{year}</h2>
+          <h2 className="min-w-16 text-center text-[17px] font-semibold text-stone-900 dark:text-zinc-100">{year}</h2>
           <button type="button" aria-label="Next year" className={arrow} onClick={() => setYear((y) => y + 1)}>
             ›
           </button>
@@ -382,12 +382,12 @@ export function YearPlanModule({ ledger, ledgers }: { ledger: Ledger; ledgers: L
       {suggested && (
         <section aria-label="Suggested plans" className={`${card} flex flex-col gap-2 p-5`}>
           <h2 className="text-sm font-semibold text-stone-800 dark:text-zinc-100">From your bills and loans in {year}</h2>
-          {suggested.length === 0 && <p className="text-sm text-stone-500">No bills or loan installments in {year} yet.</p>}
+          {suggested.length === 0 && <p className="text-sm text-[#6e6e73]">No bills or loan installments in {year} yet.</p>}
           {suggested.map((s) => (
             <p key={s.category_id} className="flex flex-wrap items-center gap-2 text-sm text-stone-700 dark:text-zinc-200">
               <span className="font-medium">{s.name}</span>
               <span className="tabular-nums">{formatMoney(s.monthly, cur)} a month</span>
-              <span className="flex-1 text-xs text-stone-500">{s.sources.join(", ")}</span>
+              <span className="flex-1 text-xs text-[#6e6e73]">{s.sources.join(", ")}</span>
               <button type="button" className={textButton} onClick={() => applySuggestions([s])}>
                 Use
               </button>
@@ -405,7 +405,7 @@ export function YearPlanModule({ ledger, ledgers }: { ledger: Ledger; ledgers: L
           </div>
         </section>
       )}
-      {!plan && !error && <p className="text-sm text-stone-500">Loading the plan…</p>}
+      {!plan && !error && <p className="text-sm text-[#6e6e73]">Loading the plan…</p>}
       {!plan && error && (
         <button type="button" className={`${secondary} self-start`} onClick={() => setAttempt((n) => n + 1)}>
           Try again
@@ -416,21 +416,22 @@ export function YearPlanModule({ ledger, ledgers }: { ledger: Ledger; ledgers: L
           <Totals plan={plan} currency={cur} />
           {mine && <IncomeCard key={year} year={year} ledger={ledger} shared={shared} onChanged={() => load().catch(() => {})} />}
           {ledger.shared && plan.income.source !== "contributions" && (
-            <p className="px-2 text-sm text-stone-500 dark:text-zinc-400">
+            <p className="px-2 text-sm text-[#6e6e73] dark:text-zinc-400">
               Each of you can set how much of your pay goes here in your own budget&apos;s Year plan.
             </p>
           )}
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-            <div className="flex-[3]">
+          {/* Side by side only on wide screens: each table needs ~32rem to show its category names. */}
+          <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
+            <div className="min-w-0 flex-[3]">
               <Lines key={`${year}-spending`} title="Spending" lines={spending} plan={plan} currency={cur} onPlan={planLine} />
               {plan.uncategorized_ytd_spending !== "0.00" && (
-                <p className="mt-3 px-2 text-xs text-stone-500 dark:text-zinc-400">
+                <p className="mt-3 px-2 text-xs text-[#6e6e73] dark:text-zinc-400">
                   Uncategorized spending this year: {formatMoney(plan.uncategorized_ytd_spending, cur)}
                 </p>
               )}
             </div>
             {plan.income.source === "categories" && income.length > 0 && (
-              <div className="flex-[2]">
+              <div className="min-w-0 flex-[2]">
                 <Lines key={`${year}-income`} title="Income" lines={income} plan={plan} currency={cur} onPlan={planLine} />
               </div>
             )}

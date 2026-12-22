@@ -48,7 +48,7 @@ export function TransferForm({ ledger, accounts, transfer, defaultDate, onSave, 
   }
 
   if (open.length < 2) {
-    return <p className="text-sm text-stone-500">Add a second account (e.g. savings) to move money between accounts.</p>;
+    return <p className="text-sm text-[#6e6e73]">Add a second account (e.g. savings) to move money between accounts.</p>;
   }
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3">
@@ -90,13 +90,13 @@ export function TransferForm({ ledger, accounts, transfer, defaultDate, onSave, 
         <button type="submit" className={primary} disabled={pending}>
           {pending ? "Saving…" : transfer ? "Save changes" : "Move money"}
         </button>
-        <button type="button" className="text-sm text-stone-500 hover:underline" onClick={onCancel}>
+        <button type="button" className="text-sm text-[#6e6e73] hover:underline" onClick={onCancel}>
           Cancel
         </button>
         {onDelete &&
           (confirmDelete ? (
             <span className="ml-auto flex items-center gap-2 text-xs">
-              <span className="text-stone-500">Delete both sides?</span>
+              <span className="text-[#6e6e73]">Delete both sides?</span>
               <button type="button" className="font-semibold text-[#e0475e]" disabled={pending} onClick={() => run(onDelete)}>
                 Delete
               </button>

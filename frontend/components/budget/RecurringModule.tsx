@@ -112,7 +112,7 @@ function RecurringForm({
               setCategoryId("");
               if (!item) setCreateTask(value === "bill");
             }}
-            className="flex-1 rounded-full px-3 py-1.5 text-sm font-medium text-stone-500 aria-pressed:bg-white aria-pressed:text-stone-800 aria-pressed:shadow-sm dark:text-zinc-400 dark:aria-pressed:bg-zinc-900 dark:aria-pressed:text-zinc-100"
+            className="flex-1 rounded-full px-3 py-1.5 text-sm font-medium text-[#6e6e73] aria-pressed:bg-white aria-pressed:text-stone-800 aria-pressed:shadow-sm dark:text-zinc-400 dark:aria-pressed:bg-zinc-900 dark:aria-pressed:text-zinc-100"
           >
             {text}
           </button>
@@ -183,7 +183,7 @@ function RecurringForm({
           <input className={input} type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />
         </label>
       </div>
-      <p className="text-xs text-stone-500 dark:text-zinc-400">{describeSchedule(frequency, Number(every) || 1, startsOn)}</p>
+      <p className="text-xs text-[#6e6e73] dark:text-zinc-400">{describeSchedule(frequency, Number(every) || 1, startsOn)}</p>
       <label className="flex items-center gap-2 text-sm text-stone-700 dark:text-zinc-300">
         <input type="checkbox" checked={createTask} onChange={(e) => setCreateTask(e.target.checked)} />
         Remind me in To-do
@@ -219,13 +219,13 @@ function RecurringForm({
         <button type="submit" className={primary} disabled={pending}>
           {pending ? "Saving…" : item ? "Save changes" : kind === "bill" ? "Add bill" : "Add income"}
         </button>
-        <button type="button" className="text-sm text-stone-500 hover:underline" onClick={onCancel}>
+        <button type="button" className="text-sm text-[#6e6e73] hover:underline" onClick={onCancel}>
           Cancel
         </button>
         {onDelete &&
           (confirmDelete ? (
             <span className="ml-auto flex items-center gap-2 text-xs">
-              <span className="text-stone-500">Delete it? Payments made stay.</span>
+              <span className="text-[#6e6e73]">Delete it? Payments made stay.</span>
               <button type="button" className="font-semibold text-[#e0475e]" disabled={pending} onClick={() => run(onDelete)}>
                 Delete
               </button>
@@ -295,7 +295,7 @@ export function RecurringModule({ ledger }: { ledger: Ledger }) {
         </button>
       </div>
     ) : (
-      <p className="text-sm text-stone-500">Loading bills and income…</p>
+      <p className="text-sm text-[#6e6e73]">Loading bills and income…</p>
     );
   }
 
@@ -314,11 +314,11 @@ export function RecurringModule({ ledger }: { ledger: Ledger }) {
 
         <section aria-label="Coming up" className={`${card} p-5`}>
           <header className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Coming up</h2>
-            <span className="text-xs text-stone-500">next {UPCOMING_DAYS} days</span>
+            <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Coming up</h2>
+            <span className="text-xs text-[#6e6e73]">next {UPCOMING_DAYS} days</span>
           </header>
           {shown.length === 0 ? (
-            <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing due. Add your rent, bills and salary to see them here.</p>
+            <p className="text-sm text-[#6e6e73] dark:text-zinc-400">Nothing due. Add your rent, bills and salary to see them here.</p>
           ) : (
             <ul className="flex flex-col">
               {shown.map((o) => {
@@ -326,7 +326,7 @@ export function RecurringModule({ ledger }: { ledger: Ledger }) {
                 const income = !o.amount.startsWith("-");
                 return (
                   <li key={o.id} aria-label={`${o.name}, ${o.due_date}`} className="flex flex-wrap items-center gap-3 rounded-2xl px-2 py-2 hover:bg-stone-50 dark:hover:bg-zinc-800/60">
-                    <span className="w-24 shrink-0 text-xs text-stone-500 tabular-nums dark:text-zinc-400">
+                    <span className="w-24 shrink-0 text-xs text-[#6e6e73] tabular-nums dark:text-zinc-400">
                       {new Date(`${o.due_date}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                       <span className={`block ${late ? "font-semibold text-[#c2412f] dark:text-[#ffb3a8]" : ""}`}>{dueLabel(o.due_date, today)}</span>
                     </span>
@@ -339,7 +339,7 @@ export function RecurringModule({ ledger }: { ledger: Ledger }) {
                         )}
                         {o.name}
                       </span>
-                      <span className="block truncate text-xs text-stone-500 dark:text-zinc-400">{accountName(o.account_id)}</span>
+                      <span className="block truncate text-xs text-[#6e6e73] dark:text-zinc-400">{accountName(o.account_id)}</span>
                     </span>
                     <span className={`text-sm font-semibold tabular-nums ${income ? incomeText : "text-stone-800 dark:text-zinc-100"}`}>
                       {formatMoney(o.amount, ledger.currency, { sign: income })}
@@ -357,7 +357,7 @@ export function RecurringModule({ ledger }: { ledger: Ledger }) {
                       <span className="flex items-center gap-2">
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            o.status === "paid" ? "bg-[#2fb88a]/15 text-[#1f8a66] dark:text-[#5fd3aa]" : "bg-stone-100 text-stone-500 dark:bg-zinc-800"
+                            o.status === "paid" ? "bg-[#2fb88a]/15 text-[#1f8a66] dark:text-[#5fd3aa]" : "bg-stone-100 text-[#6e6e73] dark:bg-zinc-800"
                           }`}
                         >
                           {o.status === "paid" ? (income ? "Received" : "Paid") : "Skipped"}
@@ -375,9 +375,9 @@ export function RecurringModule({ ledger }: { ledger: Ledger }) {
         </section>
 
         <section aria-label="Bills and income" className={`${card} p-5`}>
-          <h2 className="mb-2 text-lg font-semibold text-stone-800 dark:text-zinc-100">Bills and income</h2>
+          <h2 className="mb-2 text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Bills and income</h2>
           {data.recurring.length === 0 ? (
-            <p className="text-sm text-stone-500 dark:text-zinc-400">None yet.</p>
+            <p className="text-sm text-[#6e6e73] dark:text-zinc-400">None yet.</p>
           ) : (
             <ul className="flex flex-col">
               {data.recurring.map((r) => {
@@ -390,7 +390,7 @@ export function RecurringModule({ ledger }: { ledger: Ledger }) {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-stone-800 dark:text-zinc-100">{r.name}</span>
-                      <span className="block truncate text-xs text-stone-500 dark:text-zinc-400">
+                      <span className="block truncate text-xs text-[#6e6e73] dark:text-zinc-400">
                         {describeSchedule(r.frequency, r.every, r.starts_on)}
                         {r.next_due ? ` · next ${dueLabel(r.next_due, today)}` : r.active ? "" : " · paused"}
                         {r.overdue > 0 ? ` · ${r.overdue} unpaid` : ""}
@@ -422,7 +422,7 @@ export function RecurringModule({ ledger }: { ledger: Ledger }) {
 
       {panel && (
         <aside aria-label={panel.item ? "Edit bill or income" : "New bill or income"} className={`${card} w-full self-start p-5 md:w-96`}>
-          <p className="mb-3 text-xs font-medium tracking-wide text-stone-500 uppercase">{panel.item ? "Edit" : "New bill or income"}</p>
+          <p className="mb-3 text-xs font-medium tracking-wide text-[#6e6e73] uppercase">{panel.item ? "Edit" : "New bill or income"}</p>
           <RecurringForm
             key={panel.item?.id ?? "new"}
             ledger={ledger}

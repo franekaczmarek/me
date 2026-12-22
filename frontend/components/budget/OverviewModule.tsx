@@ -13,7 +13,7 @@ import { MonthPicker } from "./MonthPicker";
 import { PlanBar } from "./PlanBar";
 import { SettleUpCard } from "./SettleUpCard";
 import { TrendChart } from "./TrendChart";
-import { card, errorBox, incomeText, secondary } from "./ui";
+import { card, errorBox, incomeText, secondary, tile } from "./ui";
 
 const SOON_DAYS = 14;
 
@@ -27,10 +27,10 @@ function addDays(day: string, n: number): string {
 
 function Tile({ title, value, note, children }: { title: string; value: string; note?: string; children?: React.ReactNode }) {
   return (
-    <section aria-label={title} className={`${card} flex flex-col gap-1 p-5`}>
-      <p className="text-xs font-medium text-stone-500 dark:text-zinc-400">{title}</p>
-      <p className="text-2xl font-semibold text-stone-800 tabular-nums dark:text-zinc-100">{value}</p>
-      {note && <p className="text-xs text-stone-500 dark:text-zinc-400">{note}</p>}
+    <section aria-label={title} className={`${tile} flex flex-col gap-1 p-4`}>
+      <p className="text-xs font-medium text-[#6e6e73] dark:text-zinc-400">{title}</p>
+      <p className="text-[22px] font-bold tracking-[-0.01em] text-stone-900 tabular-nums dark:text-zinc-100">{value}</p>
+      {note && <p className="text-xs text-[#6e6e73] dark:text-zinc-400">{note}</p>}
       {children}
     </section>
   );
@@ -77,7 +77,7 @@ export function OverviewModule({ ledger }: { ledger: Ledger }) {
         </button>
       </div>
     ) : (
-      <p className="text-sm text-stone-500">Loading the overview…</p>
+      <p className="text-sm text-[#6e6e73]">Loading the overview…</p>
     );
   }
 
@@ -91,10 +91,23 @@ export function OverviewModule({ ledger }: { ledger: Ledger }) {
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <MonthPicker month={month} onChange={setMonth} />
       {error && <p className={errorBox}>{error}</p>}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label={thisMonth ? "Left this month" : "Saved this month"} className="flex flex-col gap-1">
+        <p className="text-[13px] text-[#6e6e73] dark:text-zinc-400">{thisMonth ? "Left this month" : "Saved this month"}</p>
+        <p
+          className={`text-[40px] leading-tight font-bold tracking-[-0.03em] tabular-nums md:text-[48px] ${
+            left < 0 ? "text-[#d9472f] dark:text-[#ff8a7a]" : "text-stone-900 dark:text-zinc-50"
+          }`}
+        >
+          {formatMoney(fromCents(left), cur, { sign: true })}
+        </p>
+        <p className="text-[13px] font-medium text-[#6e6e73] dark:text-zinc-400">
+          {t.spending_upcoming !== "0.00" ? `${formatMoney(t.spending_upcoming, cur)} in bills still to pay` : "No bills left to pay"}
+        </p>
+      </section>
+      <div className="grid gap-3 sm:grid-cols-3">
         <Tile
           title="Spent"
           value={formatMoney(t.spending_actual, cur)}
@@ -110,11 +123,6 @@ export function OverviewModule({ ledger }: { ledger: Ledger }) {
           title="Income"
           value={formatMoney(t.income_actual, cur)}
           note={t.income_upcoming !== "0.00" ? `${formatMoney(t.income_upcoming, cur)} still expected` : undefined}
-        />
-        <Tile
-          title={thisMonth ? "Left this month" : "Saved this month"}
-          value={formatMoney(fromCents(left), cur, { sign: true })}
-          note={t.spending_upcoming !== "0.00" ? `${formatMoney(t.spending_upcoming, cur)} in bills still to pay` : "No bills left to pay"}
         />
         {data.worth.investments === "0.00" && data.worth.loans === "0.00" ? (
           <Tile title="All accounts" value={formatMoney(balance, cur)} note={`${data.accounts.filter((a) => !a.archived).length} accounts`} />
@@ -133,22 +141,22 @@ export function OverviewModule({ ledger }: { ledger: Ledger }) {
         )}
       </div>
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         <section aria-label="Last 12 months" className={`${card} min-w-0 flex-1 p-5`}>
-          <h2 className="mb-3 text-lg font-semibold text-stone-800 dark:text-zinc-100">Last 12 months</h2>
+          <h2 className="mb-3 text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Last 12 months</h2>
           <TrendChart points={data.trend} currency={cur} />
         </section>
-        <div className="flex w-full flex-col gap-4 lg:w-96">
+        <div className="flex w-full flex-col gap-4 lg:w-80 lg:shrink-0">
           {ledger.shared && <SettleUpCard ledger={ledger} />}
-          <section aria-label="Due soon" className={`${card} p-5`}>
+          <section aria-label="Due soon" className={`${tile} p-5`}>
             <header className="mb-2 flex items-baseline justify-between">
-              <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Due soon</h2>
-              <Link href={ROUTES.recurring} className="text-xs font-medium text-[#e0574a] hover:underline">
+              <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Due soon</h2>
+              <Link href={ROUTES.recurring} className="text-xs font-medium text-[#d9472f] hover:underline">
                 Bills & income →
               </Link>
             </header>
             {data.soon.length === 0 ? (
-              <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing in the next {SOON_DAYS} days.</p>
+              <p className="text-sm text-[#6e6e73] dark:text-zinc-400">Nothing in the next {SOON_DAYS} days.</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {data.soon.map((o) => {
@@ -157,7 +165,7 @@ export function OverviewModule({ ledger }: { ledger: Ledger }) {
                     <li key={o.id} className="flex items-baseline justify-between gap-3 text-sm">
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-stone-800 dark:text-zinc-100">{o.name}</span>
-                        <span className={`text-xs ${o.due_date < today ? "font-semibold text-[#c2412f] dark:text-[#ffb3a8]" : "text-stone-500 dark:text-zinc-400"}`}>
+                        <span className={`text-xs ${o.due_date < today ? "font-semibold text-[#c2412f] dark:text-[#ffb3a8]" : "text-[#6e6e73] dark:text-zinc-400"}`}>
                           {dueLabel(o.due_date, today)}
                         </span>
                       </span>
@@ -171,10 +179,10 @@ export function OverviewModule({ ledger }: { ledger: Ledger }) {
             )}
           </section>
           {overPlan.length > 0 && (
-            <section aria-label="Over plan" className={`${card} p-5`}>
+            <section aria-label="Over plan" className={`${tile} p-5`}>
               <header className="mb-2 flex items-baseline justify-between">
-                <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Over plan</h2>
-                <Link href={ROUTES.plan} className="text-xs font-medium text-[#e0574a] hover:underline">
+                <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Over plan</h2>
+                <Link href={ROUTES.plan} className="text-xs font-medium text-[#d9472f] hover:underline">
                   Plan →
                 </Link>
               </header>
@@ -185,7 +193,7 @@ export function OverviewModule({ ledger }: { ledger: Ledger }) {
                       <span aria-hidden className="size-2.5 rounded-full" style={{ background: l.color }} />
                       {l.name}
                     </span>
-                    <span className="text-xs text-stone-500 tabular-nums dark:text-zinc-400">
+                    <span className="text-xs text-[#6e6e73] tabular-nums dark:text-zinc-400">
                       {formatMoney(fromCents((toCents(l.actual) ?? 0) - (toCents(l.planned!) ?? 0)), cur)} over
                     </span>
                   </li>

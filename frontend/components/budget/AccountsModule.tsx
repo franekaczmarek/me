@@ -98,7 +98,7 @@ function AccountForm({
         <button type="submit" className={primary} disabled={pending}>
           {pending ? "Saving…" : submitLabel}
         </button>
-        <button type="button" className="text-sm text-stone-500 hover:underline" onClick={onCancel}>
+        <button type="button" className="text-sm text-[#6e6e73] hover:underline" onClick={onCancel}>
           Cancel
         </button>
       </div>
@@ -153,7 +153,7 @@ export function AccountsModule({ ledger }: { ledger: Ledger }) {
         </button>
       </div>
     ) : (
-      <p className="text-sm text-stone-500">Loading accounts…</p>
+      <p className="text-sm text-[#6e6e73]">Loading accounts…</p>
     );
   }
 
@@ -162,9 +162,9 @@ export function AccountsModule({ ledger }: { ledger: Ledger }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <p className="text-sm text-stone-500 dark:text-zinc-400">
+        <p className="text-sm text-[#6e6e73] dark:text-zinc-400">
           Total{" "}
-          <span className="text-lg font-semibold text-stone-800 tabular-nums dark:text-zinc-100">
+          <span className="text-[17px] font-semibold text-stone-900 tabular-nums dark:text-zinc-100">
             {formatMoney(sumMoney(open.map((a) => a.balance)), ledger.currency)}
           </span>
         </p>
@@ -193,7 +193,7 @@ export function AccountsModule({ ledger }: { ledger: Ledger }) {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-stone-800 dark:text-zinc-100">{a.name}</p>
-                    <p className="text-xs text-stone-500 dark:text-zinc-400">
+                    <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
                       {kindOf(a.kind).label}
                       {a.archived ? " · archived" : ""}
                       {ledger.shared && (
@@ -205,7 +205,7 @@ export function AccountsModule({ ledger }: { ledger: Ledger }) {
                   </div>
                 </div>
                 <p className="text-2xl font-semibold text-stone-800 tabular-nums dark:text-zinc-100">{formatMoney(a.balance, a.currency)}</p>
-                <p className="text-xs text-stone-500 dark:text-zinc-400">Opening balance {formatMoney(a.opening_balance, a.currency)}</p>
+                <p className="text-xs text-[#6e6e73] dark:text-zinc-400">Opening balance {formatMoney(a.opening_balance, a.currency)}</p>
                 <div className="flex flex-wrap items-center gap-3">
                   <button type="button" className={textButton} onClick={() => setEditing(a.id)}>
                     Edit
@@ -215,7 +215,7 @@ export function AccountsModule({ ledger }: { ledger: Ledger }) {
                   </button>
                   {confirm === a.id ? (
                     <span className="flex items-center gap-2 text-xs">
-                      <span className="text-stone-500">Delete {a.name}?</span>
+                      <span className="text-[#6e6e73]">Delete {a.name}?</span>
                       <button type="button" className="font-semibold text-[#e0475e]" onClick={() => act(() => budgetApi.deleteAccount(a.id))}>
                         Delete
                       </button>

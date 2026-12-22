@@ -204,7 +204,7 @@ function EntryForm({
         </label>
       </div>
       {kind === "value" && (
-        <p className="text-xs text-stone-500 dark:text-zinc-400">What the whole investment is worth that day, as your broker or bank shows it.</p>
+        <p className="text-xs text-[#6e6e73] dark:text-zinc-400">What the whole investment is worth that day, as your broker or bank shows it.</p>
       )}
       {moves && (
         <label className={label}>
@@ -222,7 +222,7 @@ function EntryForm({
         </label>
       )}
       {moves && (
-        <p className="-mt-2 text-xs text-stone-500 dark:text-zinc-400">
+        <p className="-mt-2 text-xs text-[#6e6e73] dark:text-zinc-400">
           Recorded in that account as money moved, not as {kind === "deposit" ? "spending" : "income"}.
         </p>
       )}
@@ -245,9 +245,9 @@ function EntryForm({
 function Tile({ title, value, detail, tone }: { title: string; value: string; detail?: string; tone?: string }) {
   return (
     <div className="rounded-2xl bg-stone-50 px-4 py-3 dark:bg-zinc-800/60">
-      <p className="text-xs text-stone-500 dark:text-zinc-400">{title}</p>
+      <p className="text-xs text-[#6e6e73] dark:text-zinc-400">{title}</p>
       <p className={`text-lg font-semibold tabular-nums ${tone ?? "text-stone-800 dark:text-zinc-100"}`}>{value}</p>
-      {detail && <p className="text-xs text-stone-500 dark:text-zinc-400">{detail}</p>}
+      {detail && <p className="text-xs text-[#6e6e73] dark:text-zinc-400">{detail}</p>}
     </div>
   );
 }
@@ -358,14 +358,14 @@ export function InvestmentsModule({ ledger }: { ledger: Ledger }) {
         {error && <p className={errorBox}>{error}</p>}
         <section aria-label="Investments" className={`${card} flex flex-col gap-4 p-5`}>
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Investments</h2>
+            <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Investments</h2>
             <button type="button" className={primary} onClick={() => setPanel({ mode: "new" })}>
               Add investment
             </button>
           </div>
-          {portfolio === null && !error && <p className="text-sm text-stone-500">Loading…</p>}
+          {portfolio === null && !error && <p className="text-sm text-[#6e6e73]">Loading…</p>}
           {portfolio?.investments.length === 0 && (
-            <p className="text-sm text-stone-500 dark:text-zinc-400">
+            <p className="text-sm text-[#6e6e73] dark:text-zinc-400">
               No investments yet. Add an IKE, a brokerage account or a deposit, record what you put in and enter its value now and
               then: you&apos;ll see the gain, the yearly return and how it grows. It counts towards your net worth on the Overview.
             </p>
@@ -398,7 +398,7 @@ export function InvestmentsModule({ ledger }: { ledger: Ledger }) {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-stone-800 dark:text-zinc-100">{item.name}</span>
-                        <span className="block truncate text-xs text-stone-500 dark:text-zinc-400">
+                        <span className="block truncate text-xs text-[#6e6e73] dark:text-zinc-400">
                           {KINDS[item.kind].label}
                           {item.archived ? " · closed" : needsValue(item, today) ? " · update its value" : ""}
                         </span>
@@ -407,7 +407,7 @@ export function InvestmentsModule({ ledger }: { ledger: Ledger }) {
                         <span className="block text-sm font-semibold text-stone-800 tabular-nums dark:text-zinc-100">
                           {formatMoney(item.value, ledger.currency)}
                         </span>
-                        <span className={`block text-xs tabular-nums ${toneOf(item.gain) ?? "text-stone-500 dark:text-zinc-400"}`}>
+                        <span className={`block text-xs tabular-nums ${toneOf(item.gain) ?? "text-[#6e6e73] dark:text-zinc-400"}`}>
                           {formatMoney(item.gain, ledger.currency, { sign: true })}
                         </span>
                       </span>
@@ -423,7 +423,7 @@ export function InvestmentsModule({ ledger }: { ledger: Ledger }) {
         {shown && (
           <section aria-label={`${shown.name} details`} className={`${card} flex flex-col gap-4 p-5`}>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto text-lg font-semibold text-stone-800 dark:text-zinc-100">{shown.name}</h2>
+              <h2 className="mr-auto text-[17px] font-semibold text-stone-900 dark:text-zinc-100">{shown.name}</h2>
               <button type="button" className={secondary} onClick={() => setPanel({ mode: "entry", kind: "value" })}>
                 Update value…
               </button>
@@ -455,12 +455,12 @@ export function InvestmentsModule({ ledger }: { ledger: Ledger }) {
             <div>
               <h3 className="mb-1 text-sm font-semibold text-stone-700 dark:text-zinc-200">Entries</h3>
               {shown.entries.length === 0 ? (
-                <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing yet: add a deposit, then update its value now and then.</p>
+                <p className="text-sm text-[#6e6e73] dark:text-zinc-400">Nothing yet: add a deposit, then update its value now and then.</p>
               ) : (
                 <ul aria-label="Entries" className="flex flex-col divide-y divide-stone-100 dark:divide-zinc-800">
                   {shown.entries.map((e) => (
                     <li key={e.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-                      <span className="w-28 shrink-0 text-stone-500 dark:text-zinc-400">{DAY.format(new Date(`${e.date}T12:00:00`))}</span>
+                      <span className="w-28 shrink-0 text-[#6e6e73] dark:text-zinc-400">{DAY.format(new Date(`${e.date}T12:00:00`))}</span>
                       <span className="min-w-0 flex-1 text-stone-700 dark:text-zinc-200">
                         {ENTRY_KINDS[e.kind]}
                         {e.account_id && accountName(e.account_id)
@@ -486,7 +486,7 @@ export function InvestmentsModule({ ledger }: { ledger: Ledger }) {
 
       {panel && (
         <aside key={`${panel.mode}-${selected}`} aria-label={panelTitle} className={`${card} w-full self-start p-5 md:w-96`}>
-          <p className="mb-3 text-xs font-medium tracking-wide text-stone-500 uppercase">{panelTitle}</p>
+          <p className="mb-3 text-xs font-medium tracking-wide text-[#6e6e73] uppercase">{panelTitle}</p>
           {panelBody()}
         </aside>
       )}

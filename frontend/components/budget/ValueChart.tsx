@@ -34,7 +34,7 @@ export function ValueChart({ points, currency, label }: { points: ValuePoint[]; 
   const [hover, setHover] = useState<number | null>(null);
 
   if (points.length < 2) {
-    return <p className="text-sm text-stone-500 dark:text-zinc-400">The chart appears once there is a month of history.</p>;
+    return <p className="text-sm text-[#6e6e73] dark:text-zinc-400">The chart appears once there is a month of history.</p>;
   }
   const values = points.map((p) => Number(p.value));
   const invested = points.map((p) => Number(p.invested));
@@ -79,7 +79,7 @@ export function ValueChart({ points, currency, label }: { points: ValuePoint[]; 
         <button
           type="button"
           onClick={() => setTable(!table)}
-          className="text-xs font-medium text-stone-500 hover:text-[#e0574a] dark:text-zinc-400"
+          className="text-xs font-medium text-[#6e6e73] hover:text-[#d9472f] dark:text-zinc-400"
         >
           {table ? "Chart view" : "Table view"}
         </button>
@@ -87,7 +87,7 @@ export function ValueChart({ points, currency, label }: { points: ValuePoint[]; 
       {table ? (
         <table className="w-full text-sm tabular-nums">
           <thead>
-            <tr className="text-left text-xs text-stone-500 dark:text-zinc-400">
+            <tr className="text-left text-xs text-[#6e6e73] dark:text-zinc-400">
               <th className="py-1 font-medium">Date</th>
               <th className="py-1 text-right font-medium">Value</th>
               <th className="py-1 text-right font-medium">Put in</th>

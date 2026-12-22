@@ -262,7 +262,7 @@ export function IncomeCard({
   if (!plan) {
     return (
       <section aria-label="My income" className={`${card} p-5`}>
-        {error ? <p className={errorBox}>{error}</p> : <p className="text-sm text-stone-500">Loading your income…</p>}
+        {error ? <p className={errorBox}>{error}</p> : <p className="text-sm text-[#6e6e73]">Loading your income…</p>}
       </section>
     );
   }
@@ -276,8 +276,8 @@ export function IncomeCard({
     <section aria-label="My income" className={`${card} flex flex-col gap-4 p-5`}>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">My income in {year}</h2>
-          <p className="text-xs text-stone-500 dark:text-zinc-400">
+          <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">My income in {year}</h2>
+          <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
             Only you see this. Umowa o pracę, {plan.params_year} tax rules{plan.params_year !== year ? ` (${year}'s aren't known yet)` : ""}.
           </p>
         </div>
@@ -291,25 +291,25 @@ export function IncomeCard({
       {plan.items.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <p className="text-xs font-medium text-stone-500 dark:text-zinc-400">Spendable a month</p>
+            <p className="text-xs font-medium text-[#6e6e73] dark:text-zinc-400">Spendable a month</p>
             <p className="text-2xl font-semibold text-stone-800 tabular-nums dark:text-zinc-100">{formatMoney(plan.average, cur)}</p>
-            <p className="text-xs text-stone-500 dark:text-zinc-400">
+            <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
               {formatMoney(plan.net, cur)} net in the year, {formatMoney(plan.gross, cur)} gross
             </p>
           </div>
           <div>
-            <p className="text-xs font-medium text-stone-500 dark:text-zinc-400">Frozen for later months</p>
+            <p className="text-xs font-medium text-[#6e6e73] dark:text-zinc-400">Frozen for later months</p>
             <p className="text-2xl font-semibold text-stone-800 tabular-nums dark:text-zinc-100">{formatMoney(frozenNow, cur)}</p>
-            <p className="text-xs text-stone-500 dark:text-zinc-400">
+            <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
               {toCents(peak.buffer)! > 0 ? `Peaks at ${formatMoney(peak.buffer, cur)} after ${monthName(peak.month)}, back to 0 in December` : "Pay is even through the year"}
             </p>
           </div>
           <div>
-            <p className="text-xs font-medium text-stone-500 dark:text-zinc-400">After the year</p>
+            <p className="text-xs font-medium text-[#6e6e73] dark:text-zinc-400">After the year</p>
             <p className="text-2xl font-semibold text-stone-800 tabular-nums dark:text-zinc-100">
               {Math.abs(settlement) < 2000 ? "—" : formatMoney(fromCents(Math.abs(settlement)), cur)}
             </p>
-            <p className="text-xs text-stone-500 dark:text-zinc-400">
+            <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
               {Math.abs(settlement) < 2000 ? "No tax to pay or get back" : settlement > 0 ? "Tax to pay in spring" : "Tax refund in spring"}
             </p>
           </div>
@@ -342,7 +342,7 @@ export function IncomeCard({
           ) : (
             <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-stone-50 px-4 py-2 dark:bg-zinc-800/50">
               <span className="text-sm font-medium text-stone-800 dark:text-zinc-100">{item.label || KIND_LABEL[item.kind]}</span>
-              <span className="flex-1 text-xs text-stone-500 dark:text-zinc-400">{describe(item, cur)}</span>
+              <span className="flex-1 text-xs text-[#6e6e73] dark:text-zinc-400">{describe(item, cur)}</span>
               <button type="button" className={textButton} onClick={() => setDraft({ ...stripId(item), amount: String(item.amount), creative_pct: String(item.creative_pct), id: item.id })}>
                 Edit
               </button>
@@ -379,7 +379,7 @@ export function IncomeCard({
           {plan.absences.map((a) => (
             <span key={`${a.month}-${a.kind}`} className="flex items-center gap-1 rounded-full bg-[#f2c14e]/20 px-2.5 py-0.5 text-xs text-stone-700 dark:text-zinc-200">
               {monthName(a.month)} · {a.days} {a.kind === "sick" ? "sick" : "unpaid"} {a.days === 1 ? "day" : "days"}
-              <button type="button" aria-label={`Remove ${monthName(a.month)} ${a.kind} days`} className="ml-1 text-stone-500" onClick={() => act(() => budgetApi.setAbsence(year, { ...a, days: 0 })).catch(() => {})}>
+              <button type="button" aria-label={`Remove ${monthName(a.month)} ${a.kind} days`} className="ml-1 text-[#6e6e73]" onClick={() => act(() => budgetApi.setAbsence(year, { ...a, days: 0 })).catch(() => {})}>
                 ×
               </button>
             </span>
@@ -412,7 +412,7 @@ export function IncomeCard({
               </p>
             );
           })}
-          <p className="text-xs text-stone-500 dark:text-zinc-400">
+          <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
             The household sees only this amount. Left for you: <strong>{formatMoney(plan.spendable, cur)}</strong> a month.
           </p>
         </div>
@@ -434,7 +434,7 @@ export function IncomeCard({
       {showTable && (
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs tabular-nums text-stone-700 dark:text-zinc-300">
-            <thead className="text-stone-500 dark:text-zinc-400">
+            <thead className="text-[#6e6e73] dark:text-zinc-400">
               <tr>
                 {["Month", "Gross", "ZUS", "Health", "PIT", "PPK", "Net", "Frozen ±", "Buffer"].map((h) => (
                   <th key={h} scope="col" className="px-2 py-1 font-medium first:text-left">{h}</th>
@@ -452,7 +452,7 @@ export function IncomeCard({
                   <td className="px-2 py-1">{formatMoney(m.ppk_employee, cur)}</td>
                   <td className="px-2 py-1 font-semibold">
                     {formatMoney(m.expected, cur)}
-                    {m.actual !== null && <span className="ml-1 font-normal text-stone-500" title={`Forecast ${formatMoney(m.net, cur)}`}>✓</span>}
+                    {m.actual !== null && <span className="ml-1 font-normal text-[#6e6e73]" title={`Forecast ${formatMoney(m.net, cur)}`}>✓</span>}
                   </td>
                   <td className="px-2 py-1">{formatMoney(m.to_buffer, cur, { sign: true })}</td>
                   <td className="px-2 py-1">{formatMoney(m.buffer, cur)}</td>
@@ -460,7 +460,7 @@ export function IncomeCard({
               ))}
             </tbody>
           </table>
-          <p className="mt-1 text-xs text-stone-500 dark:text-zinc-400">✓ = pay that arrived (from your income categories); the rest is the forecast.</p>
+          <p className="mt-1 text-xs text-[#6e6e73] dark:text-zinc-400">✓ = pay that arrived (from your income categories); the rest is the forecast.</p>
         </div>
       )}
       {showSettings && (

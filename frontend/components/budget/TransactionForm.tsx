@@ -176,7 +176,7 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
               if (k === "income" && jointAccount && !paidBy && !t) setPaidBy(me);
               setSplits((rows) => rows.map((r) => ({ ...r, category_id: "" })));
             }}
-            className="flex-1 rounded-full px-3 py-1.5 text-sm font-medium text-stone-500 capitalize aria-pressed:bg-white aria-pressed:text-stone-800 aria-pressed:shadow-sm dark:text-zinc-400 dark:aria-pressed:bg-zinc-900 dark:aria-pressed:text-zinc-100"
+            className="flex-1 rounded-full px-3 py-1.5 text-sm font-medium text-[#6e6e73] capitalize aria-pressed:bg-white aria-pressed:text-stone-800 aria-pressed:shadow-sm dark:text-zinc-400 dark:aria-pressed:bg-zinc-900 dark:aria-pressed:text-zinc-100"
           >
             {k}
           </button>
@@ -304,7 +304,7 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
                 type="button"
                 aria-pressed={shareMode === mode}
                 onClick={() => setShareMode(mode)}
-                className="flex-1 rounded-full px-2 py-1 text-xs font-medium text-stone-500 aria-pressed:bg-white aria-pressed:text-stone-800 aria-pressed:shadow-sm dark:text-zinc-400 dark:aria-pressed:bg-zinc-900 dark:aria-pressed:text-zinc-100"
+                className="flex-1 rounded-full px-2 py-1 text-xs font-medium text-[#6e6e73] aria-pressed:bg-white aria-pressed:text-stone-800 aria-pressed:shadow-sm dark:text-zinc-400 dark:aria-pressed:bg-zinc-900 dark:aria-pressed:text-zinc-100"
               >
                 {text}
               </button>
@@ -327,7 +327,7 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
                   </span>
                 </label>
               ))}
-              <p className={`text-xs ${shareLeft === 0 ? "text-stone-500" : "text-[#c2412f] dark:text-[#ffb3a8]"}`}>
+              <p className={`text-xs ${shareLeft === 0 ? "text-[#6e6e73]" : "text-[#c2412f] dark:text-[#ffb3a8]"}`}>
                 {shareLeft === null ? "Check the amounts" : shareLeft === 0 ? "Adds up ✓" : `${formatMoney(fromCents(shareLeft), ledger.currency)} left`}
               </p>
             </div>
@@ -347,13 +347,13 @@ export function TransactionForm({ ledger, accounts, categories, people, transact
         <button type="submit" className={primary} disabled={pending}>
           {pending ? "Saving…" : t ? "Save changes" : "Add transaction"}
         </button>
-        <button type="button" className="text-sm text-stone-500 hover:underline" onClick={onCancel}>
+        <button type="button" className="text-sm text-[#6e6e73] hover:underline" onClick={onCancel}>
           Cancel
         </button>
         {onDelete &&
           (confirmDelete ? (
             <span className="ml-auto flex items-center gap-2 text-xs">
-              <span className="text-stone-500">Delete it?</span>
+              <span className="text-[#6e6e73]">Delete it?</span>
               <button type="button" className="font-semibold text-[#e0475e]" disabled={pending} onClick={() => run(onDelete)}>
                 Delete
               </button>

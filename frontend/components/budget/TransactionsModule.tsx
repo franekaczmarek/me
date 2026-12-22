@@ -10,7 +10,8 @@ import { useHousehold } from "@/lib/useHousehold";
 import { SmartTransactionAdd } from "./SmartTransactionAdd";
 import { TransactionForm } from "./TransactionForm";
 import { TransferForm } from "./TransferForm";
-import { card, errorBox, incomeText, input, primary, secondary } from "./ui";
+import { list } from "@/components/styles";
+import { card, errorBox, incomeText, input, primary, secondary, tile } from "./ui";
 
 type Panel =
   | { mode: "new" }
@@ -108,7 +109,7 @@ export function TransactionsModule({ ledger }: { ledger: Ledger }) {
       </div>
     );
   }
-  if (!data) return <p className="text-sm text-stone-500">Loading transactions…</p>;
+  if (!data) return <p className="text-sm text-[#6e6e73]">Loading transactions…</p>;
 
   const accountName = (id: string) => data.accounts.find((a) => a.id === id)?.name ?? "";
   const people = ledger.shared ? (household?.members ?? []) : [];
@@ -202,21 +203,21 @@ export function TransactionsModule({ ledger }: { ledger: Ledger }) {
 
         {data.items.length === 0 ? (
           <div className={`${card} p-8 text-center`}>
-            <p className="text-sm text-stone-500 dark:text-zinc-400">
+            <p className="text-sm text-[#6e6e73] dark:text-zinc-400">
               {query || accountFilter ? "Nothing matches." : "No transactions yet. Add your first one."}
             </p>
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-5">
             {byDay(visible(data.items, !!accountFilter)).map(([day, items]) => (
-              <section key={day} aria-label={dayTitle(day, today)} className={`${card} px-2 py-3`}>
-                <header className="flex items-baseline justify-between px-3 pb-1">
-                  <h2 className="text-sm font-semibold text-stone-800 dark:text-zinc-100">{dayTitle(day, today)}</h2>
-                  <span className="text-xs text-stone-500 tabular-nums">
+              <section key={day} aria-label={dayTitle(day, today)} className="flex flex-col gap-2">
+                <header className="flex items-baseline justify-between px-1">
+                  <h2 className="text-[15px] font-semibold text-stone-900 dark:text-zinc-100">{dayTitle(day, today)}</h2>
+                  <span className="text-xs text-[#6e6e73] tabular-nums">
                     {formatMoney(sumMoney(items.filter((t) => !t.transfer_id && t.status === "actual").map((t) => t.amount)), ledger.currency, { sign: true })}
                   </span>
                 </header>
-                <ul>
+                <ul className={list}>
                   {items.map((t) => {
                     const w = what(t);
                     // A transfer seen from all accounts is neither in nor out.
@@ -227,14 +228,14 @@ export function TransactionsModule({ ledger }: { ledger: Ledger }) {
                         <button
                           type="button"
                           onClick={() => open(t)}
-                          className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-stone-50 dark:hover:bg-zinc-800/60"
+                          className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-[#fafafb] dark:hover:bg-zinc-800/50"
                         >
                           <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: w.color }} />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium text-stone-800 dark:text-zinc-100">
                               {t.description || t.payee || w.text}
                             </span>
-                            <span className="block truncate text-xs text-stone-500 dark:text-zinc-400">
+                            <span className="block truncate text-xs text-[#6e6e73] dark:text-zinc-400">
                               {t.transfer_id && !accountFilter ? w.text : `${w.text} · ${accountName(t.account_id)}`}
                             </span>
                           </span>
@@ -266,13 +267,13 @@ export function TransactionsModule({ ledger }: { ledger: Ledger }) {
         )}
       </div>
 
-      <div className="flex w-full flex-col gap-4 md:w-96">
+      <div className="flex w-full flex-col gap-4 md:w-80 md:shrink-0">
         {panel ? (
           <aside
             aria-label={panel.mode === "new" ? "New transaction" : panel.mode === "edit" ? "Edit transaction" : "Transfer"}
             className={`${card} p-5`}
           >
-            <p className="mb-3 text-xs font-medium tracking-wide text-stone-500 uppercase">
+            <p className="mb-3 text-xs font-medium tracking-wide text-[#6e6e73] uppercase">
               {panel.mode === "new" ? "New transaction" : panel.mode === "edit" ? "Edit transaction" : "Transfer between accounts"}
             </p>
             {panel.mode === "transfer" ? (
@@ -325,9 +326,9 @@ export function TransactionsModule({ ledger }: { ledger: Ledger }) {
             )}
           </aside>
         ) : (
-          <section aria-label="Balances" className={`${card} p-5`}>
+          <section aria-label="Balances" className={`${tile} p-5`}>
             <header className="flex items-baseline justify-between">
-              <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Balances</h2>
+              <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Balances</h2>
               <span className="text-sm font-semibold text-stone-800 tabular-nums dark:text-zinc-100">
                 {formatMoney(total, ledger.currency)}
               </span>

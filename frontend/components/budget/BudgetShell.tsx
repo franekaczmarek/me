@@ -5,10 +5,18 @@ import { budgetApi } from "@/lib/budget/api";
 import type { Ledger } from "@/lib/budget/types";
 import { useLedgers } from "@/lib/budget/useLedgers";
 import { useHousehold } from "@/lib/useHousehold";
+import { pageEyebrow, pageTitle } from "@/components/styles";
 import { errorBox, secondary } from "./ui";
 
 // Loads the user's budgets, shows the switcher (own / shared) and renders the page for the chosen one.
-export function BudgetShell({ children }: { children: (ledger: Ledger, ledgers: Ledger[]) => React.ReactNode }) {
+export function BudgetShell({
+  title,
+  children,
+}: {
+  /** The tab's name, shown as the page title. */
+  title?: string;
+  children: (ledger: Ledger, ledgers: Ledger[]) => React.ReactNode;
+}) {
   const { ledgers, ledger, select, reload, error } = useLedgers();
   const household = useHousehold();
   const [creating, setCreating] = useState(false);
@@ -38,21 +46,28 @@ export function BudgetShell({ children }: { children: (ledger: Ledger, ledgers: 
       </div>
     );
   }
-  if (!ledgers || !ledger) return <p className="p-6 text-sm text-stone-500">Loading your budget…</p>;
+  if (!ledgers || !ledger) return <p className="p-6 text-sm text-[#6e6e73]">Loading your budget…</p>;
 
   const canShare = !!household && !ledgers.some((l) => l.shared);
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-1 flex-col gap-6 px-4 py-5 md:px-10 md:py-9">
+      <header className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        <div className="mr-auto">
+          <p className={pageEyebrow}>
+            {ledger.shared ? "👥 " : ""}
+            {ledger.name}
+          </p>
+          {title && <h1 className={pageTitle}>{title}</h1>}
+        </div>
         {ledgers.length > 1 && (
-          <div role="group" aria-label="Budget" className="flex rounded-full bg-stone-100 p-0.5 dark:bg-zinc-800">
+          <div role="group" aria-label="Budget" className="flex rounded-[10px] bg-[#ececf0] p-0.5 dark:bg-zinc-800">
             {ledgers.map((l) => (
               <button
                 key={l.id}
                 type="button"
                 aria-pressed={l.id === ledger.id}
                 onClick={() => select(l.id)}
-                className="rounded-full px-3.5 py-1 text-sm font-medium text-stone-500 aria-pressed:bg-white aria-pressed:text-stone-800 aria-pressed:shadow-sm dark:text-zinc-400 dark:aria-pressed:bg-zinc-900 dark:aria-pressed:text-zinc-100"
+                className="h-8 rounded-[8px] px-3 text-[13px] font-medium text-[#6e6e73] hover:text-stone-900 aria-pressed:bg-white aria-pressed:text-stone-900 aria-pressed:shadow-[0_1px_2px_rgba(0,0,0,0.08)] dark:text-zinc-400 dark:aria-pressed:bg-zinc-950 dark:aria-pressed:text-zinc-100"
               >
                 {l.shared ? "👥 " : ""}
                 {l.name}
@@ -60,16 +75,13 @@ export function BudgetShell({ children }: { children: (ledger: Ledger, ledgers: 
             ))}
           </div>
         )}
-        {ledgers.length === 1 && (
-          <h1 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">{ledger.name}</h1>
-        )}
         {canShare && (
           <button type="button" className={secondary} disabled={creating} onClick={createShared}>
             {creating ? "Creating…" : `Start a shared budget with ${household.name}`}
           </button>
         )}
-        {createError && <p className={errorBox}>{createError}</p>}
-      </div>
+        {createError && <p className={`${errorBox} w-full`}>{createError}</p>}
+      </header>
       {children(ledger, ledgers)}
     </div>
   );

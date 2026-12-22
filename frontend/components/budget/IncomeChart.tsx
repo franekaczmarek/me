@@ -80,7 +80,7 @@ export function IncomeChart({ months, average, currency }: { months: PayMonth[];
             <p className="font-semibold text-stone-800 dark:text-zinc-100">
               {monthName(shown.month)}: {formatMoney(shown.expected, currency)} {shown.actual !== null ? "(arrived)" : "(forecast)"}
             </p>
-            <p className="text-stone-500 dark:text-zinc-400">
+            <p className="text-[#6e6e73] dark:text-zinc-400">
               {(toCents(shown.to_buffer) ?? 0) >= 0
                 ? `${formatMoney(shown.to_buffer, currency)} frozen`
                 : `${formatMoney(shown.to_buffer.replace("-", ""), currency)} from the buffer`}

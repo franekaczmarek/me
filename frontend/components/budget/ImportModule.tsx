@@ -134,13 +134,13 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
   const accountName = (id: string) => accounts?.find((a) => a.id === id)?.name ?? "";
 
   if (!accounts) {
-    return error ? <p className={errorBox}>Could not load: {error}</p> : <p className="text-sm text-stone-500">Loading…</p>;
+    return error ? <p className={errorBox}>Could not load: {error}</p> : <p className="text-sm text-[#6e6e73]">Loading…</p>;
   }
 
   if (current?.status === "done") {
     return (
       <section aria-label="Import finished" className={`${card} flex flex-col items-start gap-3 p-6`}>
-        <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">
+        <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">
           Imported {current.imported} {current.imported === 1 ? "transaction" : "transactions"} into {accountName(current.account_id)}
         </h2>
         <div className="flex gap-3">
@@ -164,10 +164,10 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
       <section aria-label="Review import" className={`${card} flex flex-col gap-4 p-5`}>
         <header className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">
-              {current.file_name || "Statement"} {current.bank && <span className="text-sm font-normal text-stone-500">· {current.bank}</span>}
+            <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">
+              {current.file_name || "Statement"} {current.bank && <span className="text-sm font-normal text-[#6e6e73]">· {current.bank}</span>}
             </h2>
-            <p className="text-xs text-stone-500 dark:text-zinc-400">
+            <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
               {current.rows.length} rows into {accountName(current.account_id)}
               {duplicates > 0 && ` · ${duplicates} already imported`}
               {current.skipped > 0 && ` · ${current.skipped} ${current.skipped === 1 ? "line" : "lines"} skipped (not transactions)`}
@@ -207,13 +207,13 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
                   disabled={r.duplicate}
                   onChange={(e) => set(r.index, { include: e.target.checked })}
                 />
-                <span className="w-24 shrink-0 text-xs text-stone-500 tabular-nums dark:text-zinc-400">{DAY.format(new Date(`${r.date}T12:00:00`))}</span>
+                <span className="w-24 shrink-0 text-xs text-[#6e6e73] tabular-nums dark:text-zinc-400">{DAY.format(new Date(`${r.date}T12:00:00`))}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm text-stone-800 dark:text-zinc-100" title={r.description}>
                     {r.payee || r.description}
                   </span>
-                  {r.payee && <span className="block truncate text-xs text-stone-500 dark:text-zinc-400">{r.description}</span>}
-                  {r.duplicate && <span className="text-xs font-medium text-stone-500">Already imported</span>}
+                  {r.payee && <span className="block truncate text-xs text-[#6e6e73] dark:text-zinc-400">{r.description}</span>}
+                  {r.duplicate && <span className="text-xs font-medium text-[#6e6e73]">Already imported</span>}
                   {!r.duplicate && r.question && !choice?.transfer && (
                     <span className="block text-xs font-medium text-[#c2412f] dark:text-[#ffb3a8]">{r.question}</span>
                   )}
@@ -233,7 +233,7 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
                   )}
                 </span>
                 {!r.duplicate && choice?.transfer && (
-                  <span className="w-60 shrink-0 text-xs text-stone-500 dark:text-zinc-400">Not spending or income</span>
+                  <span className="w-60 shrink-0 text-xs text-[#6e6e73] dark:text-zinc-400">Not spending or income</span>
                 )}
                 {!r.duplicate && !choice?.transfer && (
                   <span className="flex w-60 shrink-0 flex-col gap-1">
@@ -244,7 +244,7 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
                       value={choice?.category_id ?? ""}
                       onChange={(id) => set(r.index, { category_id: id })}
                     />
-                    <span className="flex items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-zinc-400">
+                    <span className="flex items-center justify-between gap-2 text-[11px] text-[#6e6e73] dark:text-zinc-400">
                       <span>
                         {choice?.category_id && choice.category_id === r.category_id
                           ? r.source === "rule"
@@ -282,8 +282,8 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
       <form onSubmit={read} aria-label="Import a statement" className={`${card} flex flex-1 flex-col gap-4 p-5`}>
         <div>
-          <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Import a bank statement</h2>
-          <p className="text-xs text-stone-500 dark:text-zinc-400">
+          <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Import a bank statement</h2>
+          <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
             A CSV export from your bank (mBank, PKO BP, ING, Revolut, …) or a PDF statement. Claude works out a new bank&apos;s
             layout once and reads PDFs; you review everything before it&apos;s added, and nothing is imported twice.
           </p>
@@ -314,22 +314,22 @@ export function ImportModule({ ledger }: { ledger: Ledger }) {
           {busy === "reading" ? "Reading the file…" : "Read the file"}
         </button>
         {busy === "reading" && file?.name.toLowerCase().endsWith(".pdf") && (
-          <p className="text-xs text-stone-500 dark:text-zinc-400">Claude is reading the PDF: this can take up to a minute.</p>
+          <p className="text-xs text-[#6e6e73] dark:text-zinc-400">Claude is reading the PDF: this can take up to a minute.</p>
         )}
       </form>
       {recent.length > 0 && (
         <section aria-label="Recent imports" className={`${card} w-full p-5 lg:w-96`}>
-          <h2 className="mb-2 text-lg font-semibold text-stone-800 dark:text-zinc-100">Recent imports</h2>
+          <h2 className="mb-2 text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Recent imports</h2>
           <ul className="flex flex-col gap-2 text-sm">
             {recent.map((i) => (
               <li key={i.id} className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0">
                   <span className="block truncate text-stone-800 dark:text-zinc-100">{i.file_name || "Statement"}</span>
-                  <span className="text-xs text-stone-500 dark:text-zinc-400">
+                  <span className="text-xs text-[#6e6e73] dark:text-zinc-400">
                     {accountName(i.account_id)} · {DAY.format(new Date(i.created_at))}
                   </span>
                 </span>
-                <span className="shrink-0 text-xs text-stone-500 dark:text-zinc-400">
+                <span className="shrink-0 text-xs text-[#6e6e73] dark:text-zinc-400">
                   {i.status === "done" ? `${i.imported} added` : "Not finished"}
                 </span>
               </li>

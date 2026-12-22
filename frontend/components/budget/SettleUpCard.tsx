@@ -65,9 +65,9 @@ export function SettleUpCard({ ledger }: { ledger: Ledger }) {
 
   return (
     <section aria-label="Settle up" className={`${card} p-5`}>
-      <h2 className="mb-2 text-lg font-semibold text-stone-800 dark:text-zinc-100">Settle up</h2>
+      <h2 className="mb-2 text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Settle up</h2>
       {error && <p className={errorBox}>{error}</p>}
-      {!balances && !error && <p className="text-sm text-stone-500">Loading…</p>}
+      {!balances && !error && <p className="text-sm text-[#6e6e73]">Loading…</p>}
       {balances && (
         <div className="flex flex-col gap-3">
           {balances.debts.length === 0 ? (
@@ -136,7 +136,7 @@ export function SettleUpCard({ ledger }: { ledger: Ledger }) {
                       {formatMoney(p.net, ledger.currency, { sign: true })}
                     </span>
                   </p>
-                  <p className="text-xs text-stone-500 tabular-nums dark:text-zinc-400">
+                  <p className="text-xs text-[#6e6e73] tabular-nums dark:text-zinc-400">
                     Deposited {formatMoney(p.deposited, ledger.currency)} · Paid {formatMoney(p.paid, ledger.currency)} · Share{" "}
                     {formatMoney(p.share, ledger.currency)}
                   </p>
@@ -145,12 +145,12 @@ export function SettleUpCard({ ledger }: { ledger: Ledger }) {
             ))}
           </ul>
           {balances.unspent_deposits !== "0.00" && (
-            <p className="text-xs text-stone-500 dark:text-zinc-400">
+            <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
               Deposits not spent yet: {formatMoney(balances.unspent_deposits, ledger.currency)} (it belongs to whoever is ahead)
             </p>
           )}
           {history.length > 0 && (
-            <details className="text-xs text-stone-500 dark:text-zinc-400">
+            <details className="text-xs text-[#6e6e73] dark:text-zinc-400">
               <summary className="cursor-pointer">Paybacks ({history.length})</summary>
               <ul className="mt-2 flex flex-col gap-1.5">
                 {history.map((s) => (
@@ -177,7 +177,7 @@ export function SettleUpCard({ ledger }: { ledger: Ledger }) {
               </ul>
             </details>
           )}
-          <p className="text-xs text-stone-500 dark:text-zinc-400">
+          <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
             Balance = deposited + paid personally − their share. Spending from the joint account is split; whoever is behind tops up or pays back.
           </p>
         </div>

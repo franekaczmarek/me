@@ -170,7 +170,7 @@ function LoanForm({
           <input className={input} inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} />
         </label>
       </div>
-      <p className="text-xs text-stone-500 dark:text-zinc-400">
+      <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
         {Number(months) > 0 ? `${formatTerm(Number(months))}. ` : ""}For a loan you already pay, enter the original amount and first
         payment: installments before today count as paid.
       </p>
@@ -293,7 +293,7 @@ function Outcome({ title, value, detail, saved, currency }: { title: string; val
     <span className="flex flex-col gap-0.5">
       <span className="text-sm font-semibold text-stone-800 dark:text-zinc-100">{title}</span>
       <span className="text-sm text-stone-700 dark:text-zinc-200">{value}</span>
-      <span className="text-xs text-stone-500 dark:text-zinc-400">{detail}</span>
+      <span className="text-xs text-[#6e6e73] dark:text-zinc-400">{detail}</span>
       <span className="text-xs font-semibold text-[#1f8a66] dark:text-[#5fd3aa]">Saves {formatMoney(saved, currency)} in interest</span>
     </span>
   );
@@ -426,7 +426,7 @@ function ScheduleTable({ rows, today, currency }: { rows: LoanInstallment[]; tod
       <div className="overflow-x-auto">
         <table className="w-full text-sm tabular-nums">
           <thead>
-            <tr className="text-left text-xs text-stone-500 dark:text-zinc-400">
+            <tr className="text-left text-xs text-[#6e6e73] dark:text-zinc-400">
               <th className="py-1 pr-3 font-medium">#</th>
               <th className="py-1 pr-3 font-medium">Date</th>
               <th className="py-1 pr-3 text-right font-medium">Installment</th>
@@ -464,9 +464,9 @@ function ScheduleTable({ rows, today, currency }: { rows: LoanInstallment[]; tod
 function Tile({ title, value, detail }: { title: string; value: string; detail?: string }) {
   return (
     <div className="rounded-2xl bg-stone-50 px-4 py-3 dark:bg-zinc-800/60">
-      <p className="text-xs text-stone-500 dark:text-zinc-400">{title}</p>
-      <p className="text-lg font-semibold text-stone-800 tabular-nums dark:text-zinc-100">{value}</p>
-      {detail && <p className="text-xs text-stone-500 dark:text-zinc-400">{detail}</p>}
+      <p className="text-xs text-[#6e6e73] dark:text-zinc-400">{title}</p>
+      <p className="text-[17px] font-semibold text-stone-900 tabular-nums dark:text-zinc-100">{value}</p>
+      {detail && <p className="text-xs text-[#6e6e73] dark:text-zinc-400">{detail}</p>}
     </div>
   );
 }
@@ -591,14 +591,14 @@ export function LoansModule({ ledger }: { ledger: Ledger }) {
         {error && <p className={errorBox}>{error}</p>}
         <section aria-label="Loans" className={`${card} p-5`}>
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Loans</h2>
+            <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Loans</h2>
             <button type="button" className={primary} onClick={() => setPanel({ mode: "new" })}>
               Add loan
             </button>
           </div>
-          {loans === null && !error && <p className="text-sm text-stone-500">Loading…</p>}
+          {loans === null && !error && <p className="text-sm text-[#6e6e73]">Loading…</p>}
           {loans?.length === 0 && (
-            <p className="text-sm text-stone-500 dark:text-zinc-400">
+            <p className="text-sm text-[#6e6e73] dark:text-zinc-400">
               No loans yet. Add a mortgage or a car loan to see its schedule, how much is left and what overpaying would save; its
               installments show up in Bills &amp; income and as reminders in To-do.
             </p>
@@ -620,7 +620,7 @@ export function LoansModule({ ledger }: { ledger: Ledger }) {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-stone-800 dark:text-zinc-100">{loan.name}</span>
-                      <span className="block truncate text-xs text-stone-500 dark:text-zinc-400">
+                      <span className="block truncate text-xs text-[#6e6e73] dark:text-zinc-400">
                         {formatRate(loan.current_rate)} ·{" "}
                         {loan.next_date ? `next ${formatMoney(loan.next_amount ?? "0", ledger.currency)} on ${formatDay(loan.next_date)}` : "paid off"}
                       </span>
@@ -629,7 +629,7 @@ export function LoansModule({ ledger }: { ledger: Ledger }) {
                       <span className="block text-sm font-semibold text-stone-800 tabular-nums dark:text-zinc-100">
                         {formatMoney(loan.balance, ledger.currency)}
                       </span>
-                      <span className="block text-xs text-stone-500 dark:text-zinc-400">left</span>
+                      <span className="block text-xs text-[#6e6e73] dark:text-zinc-400">left</span>
                     </span>
                   </span>
                   <span
@@ -651,7 +651,7 @@ export function LoansModule({ ledger }: { ledger: Ledger }) {
         {shown && (
           <section aria-label={`${shown.name} details`} className={`${card} flex flex-col gap-4 p-5`}>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto text-lg font-semibold text-stone-800 dark:text-zinc-100">{shown.name}</h2>
+              <h2 className="mr-auto text-[17px] font-semibold text-stone-900 dark:text-zinc-100">{shown.name}</h2>
               <button type="button" className={secondary} onClick={() => setPanel({ mode: "overpay" })} disabled={!shown.next_date}>
                 Overpay…
               </button>
@@ -741,7 +741,7 @@ export function LoansModule({ ledger }: { ledger: Ledger }) {
 
       {panel && (
         <aside key={`${panel.mode}-${selected}`} aria-label={panelTitle[panel.mode]} className={`${card} w-full self-start p-5 md:w-96`}>
-          <p className="mb-3 text-xs font-medium tracking-wide text-stone-500 uppercase">{panelTitle[panel.mode]}</p>
+          <p className="mb-3 text-xs font-medium tracking-wide text-[#6e6e73] uppercase">{panelTitle[panel.mode]}</p>
           {panelBody()}
         </aside>
       )}

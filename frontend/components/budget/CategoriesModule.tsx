@@ -73,7 +73,7 @@ export function CategoriesModule({ ledger }: { ledger: Ledger }) {
         </button>
       </div>
     ) : (
-      <p className="text-sm text-stone-500">Loading categories…</p>
+      <p className="text-sm text-[#6e6e73]">Loading categories…</p>
     );
   }
 
@@ -99,7 +99,7 @@ export function CategoriesModule({ ledger }: { ledger: Ledger }) {
         {!isEditing &&
           (confirm === category.id ? (
             <span className="flex items-center gap-2 text-xs">
-              <span className="text-stone-500">{child ? "Delete?" : "Delete with its subcategories?"}</span>
+              <span className="text-[#6e6e73]">{child ? "Delete?" : "Delete with its subcategories?"}</span>
               <button type="button" className="font-semibold text-[#e0475e]" onClick={() => act(() => budgetApi.deleteCategory(category.id))}>
                 Delete
               </button>
@@ -159,7 +159,7 @@ export function CategoriesModule({ ledger }: { ledger: Ledger }) {
     return (
       <section aria-label={title} className={`${card} flex-1 p-5`}>
         <header className="mb-2 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">{title}</h2>
+          <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">{title}</h2>
           <button type="button" className={secondary} onClick={() => setEditing({ parent: null, kind })}>
             Add category
           </button>
