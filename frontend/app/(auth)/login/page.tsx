@@ -27,16 +27,16 @@ export default function LoginPage() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <h1 className="text-lg font-semibold">Log in</h1>
+      <h1 className="text-[17px] font-semibold">Log in</h1>
       {error && <Message kind="error">{error}</Message>}
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field label="Password" name="password" type="password" autoComplete="current-password" required />
       <Button type="submit" disabled={pending}>
         {pending ? "Logging in…" : "Log in"}
       </Button>
-      <p className="text-center text-sm text-zinc-500">
+      <p className="text-center text-sm text-[#6e6e73] dark:text-zinc-400">
         No account?{" "}
-        <Link href={`/signup${search}`} className="font-medium text-zinc-900 underline dark:text-zinc-100">
+        <Link href={`/signup${search}`} className="font-medium text-[#d9472f] hover:underline dark:text-[#ff8a7a]">
           Sign up
         </Link>
       </p>

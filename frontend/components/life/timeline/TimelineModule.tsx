@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { pageEyebrow, pageTitle, secondary } from "@/components/styles";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Message } from "@/components/ui";
 import { timelineApi } from "@/lib/life/timeline/api";
@@ -103,30 +104,34 @@ export function TimelineModule() {
     panel?.mode === "view" || panel?.mode === "edit" ? data.events.find((e) => e.id === panel.id) : undefined;
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4 md:flex-row md:p-6 dark:bg-zinc-950">
+    <div className="flex flex-1 flex-col gap-4 px-4 py-5 md:flex-row md:gap-8 md:px-10 md:py-9">
       <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <header className="mb-2">
+          <p className={pageEyebrow}>Life</p>
+          <h1 className={pageTitle}>Timeline</h1>
+        </header>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setPanel({ mode: "new" })}
-            className="rounded-full bg-gradient-to-r from-[#ff7a6b] to-[#ffa36c] px-5 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(255,122,107,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(255,122,107,0.45)]"
+            className="h-9 rounded-[10px] bg-[#ff6b57] px-3.5 text-[13px] font-semibold text-white hover:bg-[#f25a46] disabled:opacity-40"
           >
             Add event
           </button>
           <button
             type="button"
             onClick={() => setPanel({ mode: "categories" })}
-            className="rounded-full border border-stone-200 bg-white px-5 py-2 text-sm font-medium text-stone-700 shadow-sm transition hover:-translate-y-0.5 hover:shadow dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            className={secondary}
           >
             Categories
           </button>
-          <p className="text-xs text-stone-500">Or double-click the timeline to add an event on that day.</p>
+          <p className="text-xs text-[#6e6e73]">Or double-click the timeline to add an event on that day.</p>
         </div>
         {data.events.length === 0 && (
-          <p className="text-sm text-stone-500">No events yet. Your timeline is empty.</p>
+          <p className="text-sm text-[#6e6e73]">No events yet. Your timeline is empty.</p>
         )}
         {!data.profile.birth_date && (
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-[#6e6e73]">
             Tip: set your birth date in{" "}
             <Link href="/settings" className="underline">
               Settings
@@ -146,7 +151,7 @@ export function TimelineModule() {
       {panel && (panel.mode === "new" || panel.mode === "categories" || selected) && (
         <aside
           aria-label={PANEL_TITLES[panel.mode]}
-          className="flex w-full flex-col gap-4 self-start overflow-y-auto rounded-3xl border border-stone-100 bg-white p-5 shadow-[0_8px_30px_rgba(120,100,80,0.08)] md:w-96 dark:border-zinc-800 dark:bg-zinc-900"
+          className="flex w-full flex-col gap-4 self-start overflow-y-auto rounded-2xl border border-[#e6e6ea] bg-white p-5 md:w-80 md:shrink-0 dark:border-zinc-800 dark:bg-zinc-900"
         >
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium tracking-wide text-zinc-500 uppercase">{PANEL_TITLES[panel.mode]}</p>

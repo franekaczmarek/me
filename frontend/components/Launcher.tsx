@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
+import { pageEyebrow, pageTitle } from "@/components/styles";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { APPS } from "@/lib/apps";
@@ -47,18 +49,19 @@ export function Launcher() {
   }, []);
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
-      <h1 className="text-2xl font-semibold text-stone-800 dark:text-zinc-100">
+    <div className="w-full max-w-5xl px-4 py-5 md:px-10 md:py-9">
+      <p className={pageEyebrow}>{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
+      <h1 className={pageTitle}>
         {greeting(new Date().getHours())}
         {name ? `, ${name}` : ""}
       </h1>
-      <p className="mt-1 text-sm text-stone-500 dark:text-zinc-400">Where to today?</p>
+      <p className="mt-1 text-[15px] text-[#6e6e73] dark:text-zinc-400">Where to today?</p>
 
-      <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {APPS.map((app) => (
           <li
             key={app.id}
-            className="group relative flex flex-col rounded-3xl border border-stone-100 bg-white p-6 shadow-[0_8px_30px_rgba(120,100,80,0.06)] transition-transform hover:-translate-y-0.5 dark:border-zinc-800 dark:bg-zinc-900"
+            className="group relative flex flex-col rounded-2xl bg-[#f4f4f6] p-5 transition-colors hover:bg-[#ececf0] dark:bg-zinc-900 dark:hover:bg-zinc-800"
             style={
               {
                 "--label": darken(app.color, 0.45),
@@ -68,17 +71,17 @@ export function Launcher() {
           >
             <span
               aria-hidden
-              className="flex h-14 w-14 items-center justify-center rounded-2xl text-2xl"
-              style={{ backgroundColor: withAlpha(app.color, 0.16) }}
+              className="flex size-12 items-center justify-center rounded-[14px] text-white"
+              style={{ backgroundColor: app.color }}
             >
-              {app.icon}
+              <Icon name={app.tabs[0].icon} className="size-6" />
             </span>
-            <h2 className="mt-4 text-lg font-semibold text-stone-800 dark:text-zinc-100">
-              <Link href={app.href} aria-label={`Open ${app.name}`} className="after:absolute after:inset-0 after:rounded-3xl">
+            <h2 className="mt-4 text-[17px] font-semibold text-stone-900 dark:text-zinc-100">
+              <Link href={app.href} aria-label={`Open ${app.name}`} className="after:absolute after:inset-0 after:rounded-2xl">
                 {app.name}
               </Link>
             </h2>
-            <p className="mt-1 text-sm text-stone-500 dark:text-zinc-400">{app.description}</p>
+            <p className="mt-1 text-sm text-[#6e6e73] dark:text-zinc-400">{app.description}</p>
             {glances[app.id] && (
               <p aria-label={`${app.name} at a glance`} className="mt-2 text-sm font-medium text-(--label) dark:text-(--label-dark)">
                 {glances[app.id]}
@@ -90,7 +93,7 @@ export function Launcher() {
                   key={tab.href}
                   href={tab.href}
                   className="rounded-full px-3 py-1 text-xs font-medium text-(--label) hover:brightness-95 dark:text-(--label-dark)"
-                  style={{ backgroundColor: withAlpha(app.color, 0.14) }}
+                  style={{ backgroundColor: withAlpha(app.color, 0.16) }}
                 >
                   {tab.label}
                 </Link>

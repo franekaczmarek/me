@@ -6,6 +6,7 @@ import { Button, Field, Message } from "@/components/ui";
 import { api } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { HouseholdCard } from "@/components/HouseholdCard";
+import { pageEyebrow, pageTitle } from "@/components/styles";
 import { ProfileForm } from "./ProfileForm";
 
 export default function SettingsPage() {
@@ -39,13 +40,16 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-8 p-6">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+    <div className="flex w-full max-w-2xl flex-col gap-6 px-4 py-5 md:px-10 md:py-9">
+      <header>
+        <p className={pageEyebrow}>Me</p>
+        <h1 className={pageTitle}>Settings</h1>
+      </header>
 
-      <section className="flex flex-col gap-1">
-        <h2 className="font-semibold">Account</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{session?.user.email}</p>
-        <p className="text-xs text-zinc-500">
+      <section className="flex flex-col gap-1 rounded-2xl bg-[#f4f4f6] p-6 dark:bg-zinc-900">
+        <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Account</h2>
+        <p className="text-sm text-stone-700 dark:text-zinc-300">{session?.user.email}</p>
+        <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
           Backend:{" "}
           {backendOk === null ? "checking…" : backendOk ? "connected" : "not reachable (is it running?)"}
         </p>
@@ -55,8 +59,8 @@ export default function SettingsPage() {
 
       <HouseholdCard />
 
-      <form onSubmit={onChangePassword} className="flex flex-col gap-4">
-        <h2 className="font-semibold">Change password</h2>
+      <form onSubmit={onChangePassword} className="flex flex-col gap-4 rounded-2xl border border-[#e6e6ea] bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+        <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Change password</h2>
         {error && <Message kind="error">{error}</Message>}
         {info && <Message kind="info">{info}</Message>}
         <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={8} required />

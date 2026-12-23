@@ -7,14 +7,14 @@ import { type Household, householdsApi, inviteLink } from "@/lib/households";
 import { resetHouseholdCache } from "@/lib/useHousehold";
 
 const card =
-  "flex flex-col gap-4 rounded-3xl border border-stone-100 bg-white p-6 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900";
+  "flex flex-col gap-4 rounded-2xl border border-[#e6e6ea] bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900";
 const primary =
-  "rounded-full bg-gradient-to-r from-[#ff7a6b] to-[#ffa36c] px-5 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(255,122,107,0.35)] transition-transform hover:-translate-y-0.5 disabled:opacity-50";
+  "h-9 rounded-[10px] bg-[#ff6b57] px-3.5 text-[13px] font-semibold text-white hover:bg-[#f25a46] disabled:opacity-40";
 const secondary =
-  "rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 shadow-sm hover:bg-stone-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700";
-const textButton = "text-xs font-medium text-stone-500 hover:text-[#e0574a] dark:text-zinc-400";
+  "inline-flex h-9 items-center justify-center rounded-[10px] border border-[#e6e6ea] bg-white px-3.5 text-[13px] font-medium text-stone-800 hover:bg-[#fafafb] disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800";
+const textButton = "text-xs font-medium text-[#6e6e73] hover:text-[#d9472f] dark:text-zinc-400";
 const input =
-  "rounded-full border border-stone-200 bg-white px-4 py-2 text-sm outline-none focus:border-[#ff7a6b] dark:border-zinc-700 dark:bg-zinc-950";
+  "rounded-[10px] border border-[#e6e6ea] bg-white px-3 py-2 text-sm outline-none focus:border-[#ff6b57] dark:border-zinc-700 dark:bg-zinc-950";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
@@ -62,7 +62,7 @@ export function HouseholdCard() {
   if (household === undefined) {
     return (
       <section aria-label="Household" className={card}>
-        <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Household</h2>
+        <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Household</h2>
         {loadError ? (
           <p className="text-sm text-[#e0475e]">
             Could not load your household: {loadError}{" "}
@@ -71,7 +71,7 @@ export function HouseholdCard() {
             </button>
           </p>
         ) : (
-          <p className="text-sm text-stone-500">Loading…</p>
+          <p className="text-sm text-[#6e6e73]">Loading…</p>
         )}
       </section>
     );
@@ -80,8 +80,8 @@ export function HouseholdCard() {
   return (
     <section aria-label="Household" id="household" className={card}>
       <div>
-        <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Household</h2>
-        <p className="text-xs text-stone-500 dark:text-zinc-400">
+        <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Household</h2>
+        <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
           People you live with. Later you can share tasks and a budget with them.
         </p>
       </div>
@@ -182,19 +182,19 @@ function HouseholdDetails({ household, pending, act }: { household: Household; p
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 text-sm font-medium text-stone-800 dark:text-zinc-100">
                 <span className="truncate">{m.name}</span>
-                {m.is_me && <span className="text-xs font-normal text-stone-500">(you)</span>}
+                {m.is_me && <span className="text-xs font-normal text-[#6e6e73]">(you)</span>}
                 {m.role === "owner" && (
                   <span className="rounded-full bg-[#f2c14e]/20 px-2 py-0.5 text-[11px] font-medium text-[#8a6a10] dark:text-[#f5d98a]">
                     Owner
                   </span>
                 )}
               </p>
-              {m.email && <p className="truncate text-xs text-stone-500 dark:text-zinc-400">{m.email}</p>}
+              {m.email && <p className="truncate text-xs text-[#6e6e73] dark:text-zinc-400">{m.email}</p>}
             </div>
             {owner && !m.is_me &&
               (confirm === m.user_id ? (
                 <span className="flex items-center gap-2 text-xs">
-                  <span className="text-stone-500">Remove {m.name}?</span>
+                  <span className="text-[#6e6e73]">Remove {m.name}?</span>
                   <button
                     type="button"
                     className="font-semibold text-[#e0475e]"
@@ -218,7 +218,7 @@ function HouseholdDetails({ household, pending, act }: { household: Household; p
 
       {me && (
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-medium text-stone-500 dark:text-zinc-400">Your colour</p>
+          <p className="text-xs font-medium text-[#6e6e73] dark:text-zinc-400">Your colour</p>
           <div className="flex flex-wrap gap-2">
             {PALETTE.map((c) => (
               <button
@@ -243,7 +243,7 @@ function HouseholdDetails({ household, pending, act }: { household: Household; p
             Create invite link
           </button>
         </div>
-        <p className="text-xs text-stone-500 dark:text-zinc-400">
+        <p className="text-xs text-[#6e6e73] dark:text-zinc-400">
           A link works once and for 7 days. Whoever opens it joins after logging in or signing up.
         </p>
         {household.invites.length > 0 && (
@@ -257,7 +257,7 @@ function HouseholdDetails({ household, pending, act }: { household: Household; p
                   onFocus={(e) => e.target.select()}
                   className="min-w-0 basis-full bg-transparent font-mono text-xs text-stone-700 outline-none sm:flex-1 sm:basis-auto dark:text-zinc-200"
                 />
-                <span className="mr-auto text-xs text-stone-500 sm:mr-0">until {day(i.expires_at)}</span>
+                <span className="mr-auto text-xs text-[#6e6e73] sm:mr-0">until {day(i.expires_at)}</span>
                 <button type="button" className={textButton} onClick={() => copy(i.code)}>
                   {copied === i.code ? "Copied" : "Copy"}
                 </button>

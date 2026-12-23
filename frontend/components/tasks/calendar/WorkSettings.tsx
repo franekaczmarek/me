@@ -8,7 +8,7 @@ import { formatMinutes, parseDay } from "@/lib/tasks/todo/format";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const RANGE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const card =
-  "rounded-3xl border border-stone-100 bg-white p-5 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900";
+  "rounded-2xl border border-[#e6e6ea] bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900";
 const input =
   "rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-stone-400 dark:border-zinc-700 dark:bg-zinc-900";
 
@@ -43,7 +43,7 @@ function ScheduleCard() {
   if (!schedule) {
     return (
       <section aria-label="Work schedule" className={card}>
-        {error ? <Message kind="error">{error}</Message> : <p className="text-sm text-stone-500">Loading…</p>}
+        {error ? <Message kind="error">{error}</Message> : <p className="text-sm text-[#6e6e73]">Loading…</p>}
       </section>
     );
   }
@@ -79,7 +79,7 @@ function ScheduleCard() {
   return (
     <section aria-label="Work schedule" className={card}>
       <form onSubmit={save} className="flex flex-col gap-4" noValidate>
-        <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Work schedule</h2>
+        <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Work schedule</h2>
         {error && <Message kind="error">{error}</Message>}
         {info && <Message kind="info">{info}</Message>}
 
@@ -95,7 +95,7 @@ function ScheduleCard() {
                 className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
                   schedule.work_days.includes(i + 1)
                     ? "bg-[#56a8f5] text-white shadow-[0_4px_12px_rgba(86,168,245,0.35)]"
-                    : "bg-stone-100 text-stone-500 dark:bg-zinc-800 dark:text-zinc-400"
+                    : "bg-stone-100 text-[#6e6e73] dark:bg-zinc-800 dark:text-zinc-400"
                 }`}
               >
                 {name}
@@ -217,21 +217,21 @@ function DaysOffCard({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <section aria-label="Days off" className={card}>
-      <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Days off</h2>
-      <p className="mt-1 text-xs text-stone-500">Vacations and holidays get your day-off time for tasks.</p>
+      <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Days off</h2>
+      <p className="mt-1 text-xs text-[#6e6e73]">Vacations and holidays get your day-off time for tasks.</p>
       {error && (
         <div className="mt-3">
           <Message kind="error">{error}</Message>
         </div>
       )}
       <ul className="mt-3 flex flex-col gap-1">
-        {daysOff?.length === 0 && <li className="text-sm text-stone-500">No days off planned.</li>}
+        {daysOff?.length === 0 && <li className="text-sm text-[#6e6e73]">No days off planned.</li>}
         {daysOff?.map((d) => (
           <li key={d.id} className="flex items-center gap-3 rounded-2xl bg-[#f2c14e]/10 px-3 py-2">
             <span aria-hidden>🌴</span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-stone-800 dark:text-zinc-100">{d.label || "Day off"}</p>
-              <p className="text-xs text-stone-500">{span(d)}</p>
+              <p className="text-xs text-[#6e6e73]">{span(d)}</p>
             </div>
             <button
               type="button"

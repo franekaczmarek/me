@@ -10,9 +10,9 @@ import { localToday } from "@/lib/tasks/todo/api";
 import { formatMinutes } from "@/lib/tasks/todo/format";
 
 const card =
-  "rounded-3xl border border-stone-100 bg-white p-6 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900";
+  "rounded-2xl border border-[#e6e6ea] bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900";
 const primaryButton =
-  "rounded-full bg-gradient-to-r from-[#ff7a6b] to-[#ffa36c] px-5 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(255,122,107,0.35)] transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-60";
+  "h-9 rounded-[10px] bg-[#ff6b57] px-3.5 text-[13px] font-semibold text-white hover:bg-[#f25a46] disabled:opacity-40";
 const WHEN = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Importance / priority colours (high coral, normal sky, low mint). */
@@ -92,8 +92,8 @@ export function DigestView({ accounts }: { accounts: MailAccount[] | null }) {
       <section aria-label="New mail" className={card}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">New mail</h2>
-            <p className="mt-1 text-sm text-stone-500">
+            <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">New mail</h2>
+            <p className="mt-1 text-sm text-[#6e6e73]">
               {noInboxes
                 ? "Connect a Gmail inbox to get a short summary of your unread mail and tasks to add from it."
                 : "Claude reads your unread mail of the last 30 days from every Gmail tab and label, sums it up and proposes tasks. Nothing is marked as read."}
@@ -142,7 +142,7 @@ function DigestDetails({
   return (
     <>
       <section aria-label="Summary" className={card}>
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-[#6e6e73]">
           Summary of {digest.messages.length} email{digest.messages.length === 1 ? "" : "s"} · {WHEN.format(new Date(digest.created_at))}
         </p>
         <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-stone-700 dark:text-zinc-200">{digest.summary}</p>
@@ -218,9 +218,9 @@ function ProposalsCard({
 
   return (
     <section aria-label="Tasks from your mail" className={card}>
-      <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Tasks from your mail</h2>
+      <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Tasks from your mail</h2>
       {digest.proposals.length === 0 ? (
-        <p className="mt-1 text-sm text-stone-500">Nothing to do from these emails.</p>
+        <p className="mt-1 text-sm text-[#6e6e73]">Nothing to do from these emails.</p>
       ) : (
         <ul className="mt-3 flex flex-col gap-2">
           {digest.proposals.map((p) => {
@@ -271,7 +271,7 @@ function ProposalsCard({
                         {p.title}
                       </p>
                     )}
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 px-1.5 text-xs text-stone-500">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 px-1.5 text-xs text-[#6e6e73]">
                       {p.status === "accepted" && <Chip color="#4cc9a0">✓ Added</Chip>}
                       {p.status === "dismissed" && <Chip color="#a8a29e">Skipped</Chip>}
                       {!open && <Chip color="#56a8f5">{shortDay(p.planned_date)}</Chip>}
@@ -324,7 +324,7 @@ function EmailsCard({ messages, accounts }: { messages: MailMessage[]; accounts:
 
   return (
     <section aria-label="Emails" className={card}>
-      <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Emails</h2>
+      <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Emails</h2>
       <div className="mt-3 flex flex-col gap-5">
         {[...groups].map(([accountId, list]) => {
           const account = accounts.find((a) => a.id === accountId);
@@ -354,7 +354,7 @@ function EmailsCard({ messages, accounts }: { messages: MailMessage[]; accounts:
                         ))}
                         {m.category !== "primary" && <Chip color="#9b87f5">{CATEGORY[m.category]}</Chip>}
                       </div>
-                      <p className="truncate text-xs text-stone-500">{m.sender}</p>
+                      <p className="truncate text-xs text-[#6e6e73]">{m.sender}</p>
                       {m.summary && <p className="mt-0.5 text-sm text-stone-600 dark:text-zinc-300">{m.summary}</p>}
                     </div>
                   </li>

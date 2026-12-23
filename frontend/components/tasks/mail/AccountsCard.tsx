@@ -7,12 +7,12 @@ import { mailApi } from "@/lib/tasks/mail/api";
 import type { MailAccount } from "@/lib/tasks/mail/types";
 
 const card =
-  "rounded-3xl border border-stone-100 bg-white p-5 shadow-[0_8px_30px_rgba(120,100,80,0.06)] dark:border-zinc-800 dark:bg-zinc-900";
+  "rounded-2xl bg-[#f4f4f6] p-5 dark:bg-zinc-900";
 const input =
-  "rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-stone-400 dark:border-zinc-700 dark:bg-zinc-900";
+  "rounded-[10px] border border-[#e6e6ea] bg-white px-3 py-2 text-sm outline-none focus:border-[#ff6b57] dark:border-zinc-700 dark:bg-zinc-950";
 const darkPill =
-  "rounded-full bg-stone-800 px-4 py-1.5 text-sm font-medium text-white transition hover:-translate-y-0.5 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900";
-const smallButton = "rounded-full px-2 py-0.5 text-xs font-medium text-stone-500 hover:bg-stone-100 dark:hover:bg-zinc-800";
+  "h-9 rounded-[10px] bg-[#ff6b57] px-3.5 text-[13px] font-semibold text-white hover:bg-[#f25a46] disabled:opacity-40";
+const smallButton = "rounded-full px-2 py-0.5 text-xs font-medium text-[#6e6e73] hover:bg-stone-100 dark:hover:bg-zinc-800";
 
 /** The connected Gmail inboxes: add one with an app password, change its password, remove it. */
 export function AccountsCard({ onChange }: { onChange?: (accounts: MailAccount[]) => void }) {
@@ -63,14 +63,14 @@ export function AccountsCard({ onChange }: { onChange?: (accounts: MailAccount[]
 
   return (
     <section aria-label="Inboxes" className={card}>
-      <h2 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Inboxes</h2>
-      <p className="mt-1 text-xs text-stone-500">Gmail inboxes Claude reads unread mail from.</p>
+      <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Inboxes</h2>
+      <p className="mt-1 text-xs text-[#6e6e73]">Gmail inboxes Claude reads unread mail from.</p>
       {error && (
         <div className="mt-3">
           <Message kind="error">{error}</Message>
         </div>
       )}
-      {accounts === null && !error && <p className="mt-3 text-sm text-stone-500">Loading…</p>}
+      {accounts === null && !error && <p className="mt-3 text-sm text-[#6e6e73]">Loading…</p>}
       <ul className="mt-3 flex flex-col gap-2">
         {accounts?.map((a) => (
           <AccountRow
@@ -127,12 +127,12 @@ function AccountRow({
   }
 
   return (
-    <li className="rounded-2xl bg-stone-50 px-3 py-2 dark:bg-zinc-800/50" aria-label={name}>
+    <li className="rounded-xl bg-white px-3 py-2 dark:bg-zinc-800/60" aria-label={name}>
       <div className="flex items-center gap-3">
         <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: account.color }} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-stone-800 dark:text-zinc-100">{name}</p>
-          {account.label && <p className="truncate text-xs text-stone-500">{account.email}</p>}
+          {account.label && <p className="truncate text-xs text-[#6e6e73]">{account.email}</p>}
         </div>
         {mode === "idle" && (
           <>
@@ -160,7 +160,7 @@ function AccountRow({
               if (!(await onRemove())) setPending(false);
             }}
             disabled={pending}
-            className="rounded-full bg-[#ff7a6b] px-3 py-1 font-semibold text-white"
+            className="rounded-lg bg-[#ff6b57] px-3 py-1 font-semibold text-white hover:bg-[#f25a46]"
           >
             Remove
           </button>
@@ -221,7 +221,7 @@ function AddForm({
       onSubmit={submit}
       noValidate
       aria-label="Add a Gmail inbox"
-      className="mt-4 flex flex-col gap-2 rounded-2xl bg-stone-50 p-3 dark:bg-zinc-800/50"
+      className="mt-4 flex flex-col gap-2"
     >
       {error && <Message kind="error">{error}</Message>}
       <input
@@ -241,13 +241,13 @@ function AddForm({
         onChange={(e) => setPassword(e.target.value)}
         className={input}
       />
-      <p className="text-xs text-stone-500">
+      <p className="text-xs text-[#6e6e73]">
         Not your Google password: turn on 2-Step Verification, then create an app password at{" "}
         <a
           href="https://myaccount.google.com/apppasswords"
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-[#e0604f] underline-offset-2 hover:underline"
+          className="font-medium text-[#d9472f] underline-offset-2 hover:underline"
         >
           myaccount.google.com/apppasswords
         </a>

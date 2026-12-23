@@ -44,8 +44,8 @@ export function ProfileForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <h2 className="font-semibold">Profile</h2>
+    <form onSubmit={onSubmit} className="flex flex-col gap-4 rounded-2xl border border-[#e6e6ea] bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+      <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Profile</h2>
       {error && <Message kind="error">{error}</Message>}
       {info && <Message kind="info">{info}</Message>}
       {profile && (

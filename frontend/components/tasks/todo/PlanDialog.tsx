@@ -81,11 +81,11 @@ export function PlanDialog({ today, onClose, onApplied }: Props) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 p-4 backdrop-blur-sm"
       onClick={(e) => e.target === e.currentTarget && !applying && onClose()}
     >
-      <div className="flex max-h-[90vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl dark:bg-zinc-900">
+      <div className="flex max-h-[90vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-zinc-900">
         <header className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold text-stone-800 dark:text-zinc-100">✨ Plan with Claude</h2>
-            <p className="text-sm text-stone-500">A suggestion for the next 7 days. Nothing changes until you apply it.</p>
+            <p className="text-sm text-[#6e6e73]">A suggestion for the next 7 days. Nothing changes until you apply it.</p>
           </div>
           <button
             type="button"
@@ -101,7 +101,7 @@ export function PlanDialog({ today, onClose, onApplied }: Props) {
         {error && <Message kind="error">{error}</Message>}
 
         {!proposal && !error && (
-          <div className="flex flex-col items-center gap-3 py-10 text-sm text-stone-500" role="status">
+          <div className="flex flex-col items-center gap-3 py-10 text-sm text-[#6e6e73]" role="status">
             <span className="size-8 animate-spin rounded-full border-[3px] border-[#ffd6cf] border-t-[#ff7a6b]" aria-hidden />
             Claude is looking at your tasks and your week…
           </div>
@@ -120,7 +120,7 @@ export function PlanDialog({ today, onClose, onApplied }: Props) {
               </ul>
             )}
             {proposal.changes.length === 0 ? (
-              <p className="text-sm text-stone-500">Your plan already looks good — no changes suggested.</p>
+              <p className="text-sm text-[#6e6e73]">Your plan already looks good — no changes suggested.</p>
             ) : (
               <div className="flex flex-col gap-4">
                 {[...groups].map(([key, changes]) => {
@@ -131,10 +131,10 @@ export function PlanDialog({ today, onClose, onApplied }: Props) {
                       <h3 className="mb-1 flex items-baseline justify-between text-sm font-semibold text-stone-700 dark:text-zinc-200">
                         <span>
                           {key === INBOX ? "Back to the inbox" : title!.name}{" "}
-                          {title && <span className="font-normal text-stone-500">{title.date}</span>}
+                          {title && <span className="font-normal text-[#6e6e73]">{title.date}</span>}
                         </span>
                         {day && (
-                          <span className={`text-xs font-normal ${day.planned_min > day.capacity_min ? "text-[#e0574a]" : "text-stone-500"}`}>
+                          <span className={`text-xs font-normal ${day.planned_min > day.capacity_min ? "text-[#e0574a]" : "text-[#6e6e73]"}`}>
                             {formatMinutes(day.planned_min)} of {formatMinutes(day.capacity_min)}
                           </span>
                         )}
@@ -154,7 +154,7 @@ export function PlanDialog({ today, onClose, onApplied }: Props) {
                                   {c.title}
                                   {c.duration_min ? <span className="ml-2 text-xs text-stone-400">{formatMinutes(c.duration_min)}</span> : null}
                                 </span>
-                                <span className="block text-xs text-stone-500">
+                                <span className="block text-xs text-[#6e6e73]">
                                   {c.from_date ? `from ${dayTitle(c.from_date, today).name}` : "from the inbox"} · {c.reason}
                                 </span>
                               </span>
@@ -176,7 +176,7 @@ export function PlanDialog({ today, onClose, onApplied }: Props) {
                   type="button"
                   onClick={apply}
                   disabled={applying || selected.size === 0}
-                  className="rounded-full bg-gradient-to-r from-[#ff7a6b] to-[#ffa36c] px-5 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(255,122,107,0.35)] transition hover:-translate-y-0.5 disabled:opacity-50"
+                  className="h-9 rounded-[10px] bg-[#ff6b57] px-3.5 text-[13px] font-semibold text-white hover:bg-[#f25a46] disabled:opacity-40"
                 >
                   {applying ? "Applying…" : `Apply ${selected.size} change${selected.size === 1 ? "" : "s"}`}
                 </button>

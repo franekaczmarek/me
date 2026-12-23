@@ -89,11 +89,11 @@ export function SuggestDialog({ today, onClose, onApplied }: Props) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 p-4 backdrop-blur-sm"
       onClick={(e) => e.target === e.currentTarget && !applying && onClose()}
     >
-      <div className="flex max-h-[90vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl dark:bg-zinc-900">
+      <div className="flex max-h-[90vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-zinc-900">
         <header className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold text-stone-800 dark:text-zinc-100">✨ Tasks from your calendar</h2>
-            <p className="text-sm text-stone-500">Claude looked at the next 30 days. Nothing is added until you say so.</p>
+            <p className="text-sm text-[#6e6e73]">Claude looked at the next 30 days. Nothing is added until you say so.</p>
           </div>
           <button
             type="button"
@@ -109,7 +109,7 @@ export function SuggestDialog({ today, onClose, onApplied }: Props) {
         {error && <Message kind="error">{error}</Message>}
 
         {!result && !error && (
-          <div className="flex flex-col items-center gap-3 py-10 text-sm text-stone-500" role="status">
+          <div className="flex flex-col items-center gap-3 py-10 text-sm text-[#6e6e73]" role="status">
             <span className="size-8 animate-spin rounded-full border-[3px] border-[#ffd6cf] border-t-[#ff7a6b]" aria-hidden />
             Claude is reading your calendar…
           </div>
@@ -139,7 +139,7 @@ export function SuggestDialog({ today, onClose, onApplied }: Props) {
                       <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-stone-700 dark:text-zinc-200">
                         <span className="h-4 w-1.5 rounded-full" style={{ background: first.event_color }} />
                         {first.event_title}
-                        <span className="font-normal text-stone-500">
+                        <span className="font-normal text-[#6e6e73]">
                           {shortDay(first.occurrence_date)} · {countdown(daysBetween(today, first.occurrence_date))}
                         </span>
                       </h3>
@@ -175,7 +175,7 @@ export function SuggestDialog({ today, onClose, onApplied }: Props) {
                                     className="rounded-lg border border-stone-200 bg-white px-2 py-0.5 text-xs text-stone-600 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
                                   />
                                 </div>
-                                <p className="px-1.5 text-xs text-stone-500">
+                                <p className="px-1.5 text-xs text-[#6e6e73]">
                                   {s.reason}
                                   {s.duration_min ? ` · ~${formatMinutes(s.duration_min)}` : ""}
                                   {s.priority === "high" ? " · important" : ""}

@@ -35,7 +35,7 @@ export default function SignupPage() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <h1 className="text-lg font-semibold">Create account</h1>
+      <h1 className="text-[17px] font-semibold">Create account</h1>
       {error && <Message kind="error">{error}</Message>}
       {info && <Message kind="info">{info}</Message>}
       <Field label="Email" name="email" type="email" autoComplete="email" required />
@@ -44,9 +44,9 @@ export default function SignupPage() {
       <Button type="submit" disabled={pending}>
         {pending ? "Creating account…" : "Sign up"}
       </Button>
-      <p className="text-center text-sm text-zinc-500">
+      <p className="text-center text-sm text-[#6e6e73] dark:text-zinc-400">
         Already have an account?{" "}
-        <Link href={`/login${search}`} className="font-medium text-zinc-900 underline dark:text-zinc-100">
+        <Link href={`/login${search}`} className="font-medium text-[#d9472f] hover:underline dark:text-[#ff8a7a]">
           Log in
         </Link>
       </p>

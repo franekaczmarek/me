@@ -264,7 +264,7 @@ export function TimelineView({ events, categories, home, selectedId, onSelect, o
       <div
         ref={containerRef}
         data-testid="timeline"
-        className="relative min-h-[340px] flex-1 cursor-grab touch-none overflow-hidden rounded-3xl border border-stone-100 bg-white shadow-[0_8px_30px_rgba(120,100,80,0.08)] select-none active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-900"
+        className="relative min-h-[340px] flex-1 cursor-grab touch-none overflow-hidden rounded-2xl border border-[#e6e6ea] bg-white select-none active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-900"
         style={{ minHeight: content }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -382,7 +382,7 @@ export function TimelineView({ events, categories, home, selectedId, onSelect, o
           <span
             key={`l${t.time}`}
             className={`pointer-events-none absolute -translate-x-1/2 text-[11px] tracking-wide ${
-              t.major ? "font-semibold text-stone-500 dark:text-zinc-400" : "text-stone-400 dark:text-zinc-500"
+              t.major ? "font-semibold text-[#6e6e73] dark:text-zinc-400" : "text-stone-400 dark:text-zinc-500"
             }`}
             style={{ left: t.x, top: lineY + 18 }}
           >
