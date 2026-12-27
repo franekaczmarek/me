@@ -272,8 +272,8 @@ def test_apply_moves_only_accepted_movable_tasks(api: TestClient, fake_db: FakeS
     assert patch.url.params["status"] == "eq.open"
     assert patch.url.params["fixed_day"] == "eq.false"
     assert patch.url.params["routine_id"] == "is.null"
-    assert json.loads(patch.content) == {"planned_date": "2026-03-05", "position": 1}
-    assert json.loads(fake_db.requests[1].content) == {"planned_date": None, "position": 0}
+    assert json.loads(patch.content) == {"planned_date": "2026-03-05", "planned_time": None, "position": 1}
+    assert json.loads(fake_db.requests[1].content) == {"planned_date": None, "planned_time": None, "position": 0}
 
 
 def test_apply_rejects_past_days(api: TestClient, fake_db: FakeSupabase) -> None:

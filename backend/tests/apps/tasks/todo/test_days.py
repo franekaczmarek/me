@@ -176,3 +176,9 @@ def test_a_day_says_why_it_is_off() -> None:
     assert today.day_off is not None and (today.day_off.kind, today.day_off.label) == ("sick", "Flu")
     assert (today.is_work_day, today.capacity_min) == (False, 0)
     assert all(d.day_off is None for d in days if not d.is_today)
+
+
+def test_tasks_with_an_hour_come_first_in_time_order() -> None:
+    late, early = task("Late", TODAY, planned_time="18:00"), task("Early", TODAY, planned_time="09:30", position=5)
+    days, _ = build([task("Any time", TODAY, priority="high"), late, early])
+    assert [t.title for t in days[0].tasks] == ["Early", "Late", "Any time"]

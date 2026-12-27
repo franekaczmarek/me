@@ -334,7 +334,11 @@ def apply_plan(body: ApplyRequest, db: SupabaseDep) -> ApplyResult:
                 "routine_id": "is.null",
                 "select": "id",
             },
-            json={"planned_date": change.to_date.isoformat() if change.to_date else None, "position": change.order},
+            json={
+                "planned_date": change.to_date.isoformat() if change.to_date else None,
+                "planned_time": None,  # the hour belonged to the old day
+                "position": change.order,
+            },
         )
         applied += len(rows)
     return ApplyResult(applied=applied)

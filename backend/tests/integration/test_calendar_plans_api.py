@@ -106,3 +106,34 @@ def test_plans_are_private(api: TestClient, supa: Supa, supa2: Supa, api2: TestC
     foreign = {"plan_id": plan["id"], "weekday": 1, "key": "x", "kind": "other", "title": "x", "start_min": 0, "end_min": 5}
     assert supa2.rest("POST", "calendar_plan_blocks", json=foreign).status_code >= 400
     assert "Tidy up" in blocks(api, MON)
+
+
+def test_tasks_get_hours_in_the_chores_blocks(api: TestClient) -> None:
+    save(api)
+    task = api.post("/todo/tasks", json={"title": "Fix the tap", "duration_min": 30}).json()
+    fixed = api.post("/todo/tasks", json={"title": "Call", "planned_date": "2027-01-05", "fixed_day": True}).json()
+    chores = blocks(api, MON)["Tidy up"]
+
+    found = api.post("/calendar/task-slots", json={"today": MON, "now": "08:00"}).json()
+    [change] = [c for c in found["changes"] if c["task_id"] == task["id"]]
+    assert change["to_date"] == MON
+    assert int(change["to_time"][:2]) * 60 + int(change["to_time"][3:5]) == chores["start_min"]
+    assert [u["title"] for u in found["unplaced"]] == ["Call"]  # Tuesdays have no chores
+
+    accepted = [
+        {k: change[k] for k in ("task_id", "to_date", "to_time")},
+        {"task_id": fixed["id"], "to_date": "2027-01-06"},  # tied to its day: refused
+    ]
+    assert api.post("/calendar/task-slots/apply", json={"today": MON, "changes": accepted}).json() == {"applied": 1}
+
+    def timed() -> dict:
+        return next(t for t in api.get("/todo/tasks", params={"start": MON, "end": "2027-01-31"}).json() if t["id"] == task["id"])
+
+    assert timed()["planned_time"] == change["to_time"]
+    api.put(f"/calendar/days/{MON}/off", json={"kind": "sick"})
+    sick = api.post("/calendar/sick-days/proposal", json={"today": MON, "now": "08:00", "start": MON, "end": MON}).json()
+    assert [b["title"] for b in sick["blocks"]] == ["Tidy up"]
+    assert [(c["title"], c["to_date"]) for c in sick["changes"]] == [("Fix the tap", NEXT_MON)]
+    # Moved by hand to another day: the hour is gone.
+    api.patch(f"/todo/tasks/{task['id']}", json={"planned_date": "2027-01-06"})
+    assert timed()["planned_time"] is None

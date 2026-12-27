@@ -1,6 +1,6 @@
 """Which days the to-do list shows, and what is on them. Pure functions."""
 
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 
 from app.apps.tasks.calendar.capacity import DayOff, WorkSchedule, day_off_on, day_time
 from app.apps.tasks.calendar.plan_days import Plan, planned_day
@@ -27,7 +27,8 @@ def missed_before(today: date) -> date:
 
 
 def _day_order(task: Task) -> tuple:
-    return (task.position, _PRIORITY[task.priority], task.created_at)
+    """Tasks with an hour first, in time order; then the user's own order."""
+    return (task.planned_time is None, task.planned_time or time(), task.position, _PRIORITY[task.priority], task.created_at)
 
 
 def inbox_order(task: Task) -> tuple:

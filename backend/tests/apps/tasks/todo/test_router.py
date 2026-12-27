@@ -183,6 +183,7 @@ def test_create_task_in_the_inbox(api: TestClient, fake_db: FakeSupabase) -> Non
         "title": "Pay rent",
         "notes": "",
         "planned_date": None,
+        "planned_time": None,
         "deadline": None,
         "duration_min": 15,
         "priority": "normal",
@@ -200,6 +201,7 @@ def test_create_task_in_the_inbox(api: TestClient, fake_db: FakeSupabase) -> Non
         {"title": "x", "duration_min": 0},
         {"title": "x", "fixed_day": True},
         {"title": "x", "planned_date": "soon"},
+        {"title": "x", "planned_time": "10:00"},
     ],
 )
 def test_invalid_tasks_are_rejected(api: TestClient, fake_db: FakeSupabase, body: dict) -> None:
@@ -210,17 +212,28 @@ def test_invalid_tasks_are_rejected(api: TestClient, fake_db: FakeSupabase, body
 def test_move_task_to_the_inbox_unfixes_it(api: TestClient, fake_db: FakeSupabase) -> None:
     fake_db.reply(200, [{**TASK_ROW, "planned_date": None}])
     assert api.patch(f"/todo/tasks/{TASK_ID}", json={"planned_date": None}).status_code == 200
-    assert fake_db.last_json == {"planned_date": None, "fixed_day": False}
+    assert fake_db.last_json == {"planned_date": None, "planned_time": None, "fixed_day": False}
 
 
 def test_update_task(api: TestClient, fake_db: FakeSupabase) -> None:
     fake_db.reply(200, [{**TASK_ROW, "planned_date": "2026-03-06"}])
     response = api.patch(f"/todo/tasks/{TASK_ID}", json={"planned_date": "2026-03-06", "priority": "high"})
     assert response.status_code == 200
-    assert fake_db.last_json == {"planned_date": "2026-03-06", "priority": "high"}
+    # Another day, another hour.
+    assert fake_db.last_json == {"planned_date": "2026-03-06", "planned_time": None, "priority": "high"}
 
 
-@pytest.mark.parametrize("body", [{}, {"title": None}, {"position": -1}])
+def test_a_task_can_have_an_hour(api: TestClient, fake_db: FakeSupabase) -> None:
+    fake_db.reply(200, [{**TASK_ROW, "planned_time": "17:30:00"}])
+    found = api.patch(f"/todo/tasks/{TASK_ID}", json={"planned_date": "2026-03-06", "planned_time": "17:30"})
+    assert (found.status_code, found.json()["planned_time"]) == (200, "17:30:00")
+    assert fake_db.last_json == {"planned_date": "2026-03-06", "planned_time": "17:30:00"}
+    fake_db.reply(200, [TASK_ROW])
+    api.patch(f"/todo/tasks/{TASK_ID}", json={"title": "x"})
+    assert fake_db.last_json == {"title": "x"}  # the hour stays
+
+
+@pytest.mark.parametrize("body", [{}, {"title": None}, {"position": -1}, {"planned_date": None, "planned_time": "10:00"}])
 def test_invalid_updates(api: TestClient, fake_db: FakeSupabase, body: dict) -> None:
     assert api.patch(f"/todo/tasks/{TASK_ID}", json=body).status_code == 422
 

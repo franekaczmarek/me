@@ -34,6 +34,7 @@ class LinkedTask:
             "title": self.title[:200],
             "notes": self.notes[:5000],
             "planned_date": self.planned_date.isoformat() if self.planned_date else None,
+            "planned_time": None,
             "deadline": self.deadline.isoformat() if self.deadline else None,
             "priority": self.priority,
             "household_id": str(self.household_id) if self.household_id else None,

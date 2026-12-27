@@ -167,6 +167,8 @@ def update_task(task_id: UUID, body: TaskUpdate, db: SupabaseDep) -> Any:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "No fields to update")
     if changes.get("planned_date", "unset") is None:
         changes["fixed_day"] = False  # back to the inbox: no longer tied to a day
+    if "planned_date" in changes:
+        changes.setdefault("planned_time", None)
     rows = db.rest("PATCH", TASKS, params={"id": f"eq.{task_id}", "select": TASK_COLUMNS}, json=changes)
     return one_or_404(rows, "Task")
 

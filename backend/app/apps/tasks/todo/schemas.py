@@ -4,7 +4,7 @@ from datetime import date, datetime, time
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
 from app.apps.tasks.calendar.capacity import AbsenceKind
 
@@ -12,10 +12,12 @@ Priority = Literal["low", "normal", "high"]
 Status = Literal["open", "done", "missed"]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Notes = Annotated[str, StringConstraints(max_length=5000)]
+#: Seconds don't matter in a day plan.
+LocalTime = Annotated[time, AfterValidator(lambda t: t.replace(second=0, microsecond=0, tzinfo=None))]
 Duration = Annotated[int, Field(ge=1, le=1440, description="Estimated minutes")]
 
 TASK_COLUMNS = (
-    "id,title,notes,planned_date,deadline,duration_min,priority,fixed_day,status,completed_at,"
+    "id,title,notes,planned_date,planned_time,deadline,duration_min,priority,fixed_day,status,completed_at,"
     "first_planned_date,postponed_count,routine_id,occurrence_date,position,created_at,"
     "source_event_id,source_occurrence_date,source_mail_id,user_id,household_id,assignee_id,completed_by,"
     "source_app,source_ref"
@@ -26,6 +28,7 @@ class TaskCreate(BaseModel):
     title: Title
     notes: Notes = ""
     planned_date: date | None = Field(None, description="Null keeps the task in the inbox")
+    planned_time: LocalTime | None = Field(None, description="Local time; needs a planned_date")
     deadline: date | None = None
     duration_min: Duration | None = None
     priority: Priority = "normal"
@@ -37,17 +40,23 @@ class TaskCreate(BaseModel):
     def _fixed_needs_day(self) -> Self:
         if self.fixed_day and not self.planned_date:
             raise ValueError("A task fixed to its day needs a planned_date")
+        if self.planned_time and not self.planned_date:
+            raise ValueError("A task with a time needs a planned_date")
         if self.assignee_id and not self.household_id:
             raise ValueError("Only a shared task can be assigned")
         return self
 
 
 class TaskUpdate(BaseModel):
-    """Partial update: only fields present in the request change. `planned_date: null` = to the inbox."""
+    """Partial update: only fields present in the request change. `planned_date: null` = to the inbox.
+
+    A `planned_date` sent without `planned_time` clears the time: another day, another hour.
+    """
 
     title: Title | None = None
     notes: Notes | None = None
     planned_date: date | None = None
+    planned_time: LocalTime | None = None
     deadline: date | None = None
     duration_min: Duration | None = None
     priority: Priority | None = None
@@ -65,6 +74,8 @@ class TaskUpdate(BaseModel):
                 raise ValueError(f"{name} cannot be null")
         if "household_id" in self.model_fields_set and self.household_id is None and self.assignee_id:
             raise ValueError("Only a shared task can be assigned")
+        if self.planned_time and "planned_date" in self.model_fields_set and self.planned_date is None:
+            raise ValueError("A task with a time needs a planned_date")
         return self
 
 
@@ -73,6 +84,8 @@ class Task(BaseModel):
     title: str
     notes: str
     planned_date: date | None
+    #: Local time on that day; null = any time.
+    planned_time: time | None = None
     deadline: date | None
     duration_min: int | None
     priority: Priority
@@ -152,7 +165,7 @@ class DaysFeed(BaseModel):
 def task_row(data: dict[str, Any]) -> dict[str, Any]:
     """JSON-ready DB row from a model dump."""
     def plain(value: Any) -> Any:
-        if isinstance(value, date):
+        if isinstance(value, (date, time)):
             return value.isoformat()
         return str(value) if isinstance(value, UUID) else value
 
