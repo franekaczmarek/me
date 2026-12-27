@@ -107,3 +107,20 @@ def test_income_has_no_reminder_by_default(api: TestClient, setup: dict, tag: st
         "name": f"{tag} salary", "amount": "8450", "account_id": setup["account"], "starts_on": str(TODAY + timedelta(days=2)),
     })
     assert reminders(api, tag) == []
+
+
+def test_the_calendar_shows_bills_far_ahead_and_follows_payments(api: TestClient, setup: dict, tag: str) -> None:
+    due = TODAY + timedelta(days=100)  # too far for a reminder
+    api.post(f"/budget/ledgers/{setup['ledger']}/recurring", params={"today": str(TODAY)}, json={
+        "name": f"{tag} rent", "amount": "-2500", "account_id": setup["account"], "starts_on": str(due),
+    })
+
+    def bill() -> dict:
+        found = api.get("/calendar/bills", params={"start": str(due), "end": str(due)}).json()
+        return next(b for b in found if b["name"] == f"{tag} rent")
+
+    assert (bill()["amount"], bill()["status"], bill()["shared"]) == ("-2500.00", "planned", False)
+    assert api.post(f"/budget/occurrences/{bill()['id']}/pay", json={"date": str(TODAY)}).status_code == 200
+    assert bill()["status"] == "paid"
+    api.post(f"/budget/occurrences/{bill()['id']}/reopen", params={"today": str(TODAY)})
+    assert bill()["status"] == "planned"

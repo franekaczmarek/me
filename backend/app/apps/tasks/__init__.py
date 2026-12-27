@@ -6,7 +6,7 @@ from fastapi import APIRouter
 def routers() -> list[APIRouter]:
     from app.apps.tasks.calendar import quick_add as calendar_quick_add
     from app.apps.tasks.calendar import router as calendar
-    from app.apps.tasks.calendar import suggest, summary
+    from app.apps.tasks.calendar import bills, suggest, summary
     from app.apps.tasks.mail import digest
     from app.apps.tasks.mail import router as mail
     from app.apps.tasks.todo import dailies, leaderboard, planner, routines
@@ -22,6 +22,7 @@ def routers() -> list[APIRouter]:
         todo_quick_add.router,
         calendar.router,
         summary.router,
+        bills.router,
         suggest.router,
         calendar_quick_add.router,
         mail.router,
