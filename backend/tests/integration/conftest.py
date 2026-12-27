@@ -120,6 +120,8 @@ def cleanup(request: pytest.FixtureRequest) -> Iterator[None]:
         "todo_routines",
         "todo_dailies",
         "calendar_plans",
+        "calendar_plan_changes",
+        "calendar_priorities",
         "calendar_days_off",
         "calendar_work_schedule",
     ):

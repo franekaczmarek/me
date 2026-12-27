@@ -100,12 +100,53 @@ def test_changing_a_block(api: TestClient, fake_db: FakeSupabase) -> None:
     assert fake_db.last_json == times
 
     for change, sent in (({"time": times}, times), ({"time": None}, {"start_min": None, "end_min": None})):
-        fake_db.reply(200, [{"plan_id": PLAN, "weekday": 1}])
+        fake_db.reply(200, [{"plan_id": PLAN, "weekday": 1, "kind": "study"}])
         assert api.put(f"/calendar/plan-blocks/{BLOCK}/days/2027-01-04", json=change).status_code == 204
-        assert json.loads(fake_db.last.content) == {"plan_id": PLAN, "block_id": BLOCK, "day": "2027-01-04", **sent}
+        assert json.loads(fake_db.last.content) == [{"plan_id": PLAN, "block_id": BLOCK, "day": "2027-01-04", **sent}]
 
-    fake_db.reply(200, [{"plan_id": PLAN, "weekday": 1}])
+    fake_db.reply(200, [{"plan_id": PLAN, "weekday": 1, "kind": "study"}])
     assert api.put(f"/calendar/plan-blocks/{BLOCK}/days/2027-01-05", json={"time": times}).status_code == 422
     assert api.put(f"/calendar/plan-blocks/{BLOCK}", json=times).status_code == 404
     assert api.put(f"/calendar/plan-blocks/{BLOCK}", json={"start_min": 600, "end_min": 600}).status_code == 422
+    fake_db.reply(200, [{"plan_id": PLAN, "weekday": 1, "kind": "study"}])
     assert api.delete(f"/calendar/plan-blocks/{BLOCK}/days/2027-01-04").status_code == 204
+
+
+def test_the_way_home_follows_longer_work(api: TestClient, fake_db: FakeSupabase) -> None:
+    def block(n: int, kind: str, start: int, end: int) -> dict:
+        return {"id": f"{n:08d}-0000-0000-0000-000000000000", "weekday": 1, "kind": kind, "title": kind, "start_min": start, "end_min": end, "fixed": True}
+
+    ready, there, work, home = block(1, "prep", 480, 510), block(2, "commute", 510, 540), block(3, "work", 540, 1020), block(4, "commute", 1020, 1050)
+    week = {"id": PLAN, "starts_on": "2027-01-04", "ends_on": None, "blocks": [ready, there, work, home], "overrides": []}
+    url = f"/calendar/plan-blocks/{work['id']}"
+
+    def sent(times: dict) -> dict:
+        fake_db.reply(200, [{"plan_id": PLAN, "weekday": 1, "kind": "work"}])
+        fake_db.reply(200, [week])
+        assert api.put(f"{url}/days/2027-01-04", json={"time": times}).status_code == 204
+        return {r["block_id"][:8]: (r["start_min"], r["end_min"]) for r in fake_db.last_json}
+
+    assert sent({"start_min": 540, "end_min": 1050}) == {"00000003": (540, 1050), "00000004": (1050, 1080)}
+    assert sent({"start_min": 600, "end_min": 1020}) == {"00000003": (600, 1020), "00000002": (570, 600), "00000001": (540, 570)}
+
+    # Every week, too.
+    fake_db.reply(200, [week])
+    fake_db.reply(200, [{"id": work["id"]}])
+    assert api.put(url, params={"day": "2027-01-04"}, json={"start_min": 540, "end_min": 1050}).status_code == 204
+    assert fake_db.last_json == {"start_min": 1050, "end_min": 1080}
+
+
+def test_ticking_off(api: TestClient, fake_db: FakeSupabase) -> None:
+    url = f"/calendar/plan-blocks/{BLOCK}/days/2027-01-04/done"
+    fake_db.reply(200, [{"plan_id": PLAN, "weekday": 1, "kind": "study"}])
+    fake_db.reply(201)
+    fake_db.reply(200, [{"id": OTHER, "checks": None}])  # made up for on another day: not needed any more
+    assert api.put(url).status_code == 204
+    assert (fake_db.last.method, fake_db.last.url.params["id"]) == ("DELETE", f"eq.{OTHER}")
+    assert api.delete(url).status_code == 204
+    fake_db.reply(200, [{"plan_id": PLAN, "weekday": 2, "kind": "study"}])
+    assert api.put(url).status_code == 422
+    for method in ("PUT", "DELETE"):
+        assert api.request(method, f"/calendar/plan-extras/{OTHER}/done").status_code == 204
+    assert api.delete(f"/calendar/plan-extras/{OTHER}").status_code == 404
+    assert api.put(f"/calendar/plan-blocks/{BLOCK}/importance", json={"importance": "top"}).status_code == 422

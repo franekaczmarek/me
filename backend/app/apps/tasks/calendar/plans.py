@@ -1,6 +1,7 @@
 """Week plan API: the form → a laid-out week (preview, save), blocks of real days with the time left, and
 changes of a block on one day or every week. A plan is private and separate from events and tasks."""
 
+from dataclasses import replace
 from datetime import date, time, timedelta
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
@@ -10,8 +11,17 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator, model
 
 from app.apps.tasks.calendar.absences import load_days_off
 from app.apps.tasks.calendar.events import busy_intervals
-from app.apps.tasks.calendar.plan_days import Block, Override, Plan, balance, day_blocks, plan_on, skipped_blocks
-from app.apps.tasks.calendar.plan_layout import DAY, EVERY_DAY, Item, Kind, WeekSpec, Work, layout_week
+from app.apps.tasks.calendar.plan_days import (
+    Block,
+    Override,
+    Plan,
+    balance,
+    day_blocks,
+    plan_on,
+    skipped_blocks,
+    work_chain,
+)
+from app.apps.tasks.calendar.plan_layout import DAY, EVERY_DAY, Importance, Item, Kind, WeekSpec, Work, layout_week
 from app.apps.tasks.calendar.router import MAX_RANGE_DAYS, load_occurrences
 from app.core.supabase import Supabase, SupabaseDep, one_or_404, parallel
 
@@ -20,6 +30,7 @@ router = APIRouter(prefix="/calendar", tags=["calendar"])
 PLANS = "calendar_plans"
 BLOCKS = "calendar_plan_blocks"
 OVERRIDES = "calendar_plan_overrides"
+CHECKS = "calendar_plan_checks"
 PLAN_COLUMNS = "id,name,starts_on,ends_on,form"
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -163,6 +174,10 @@ class DayBlockOut(BaseModel):
     title: str
     start_min: int
     end_min: int
+    importance: Importance
+    done: bool
+    #: An extra block that makes up for one of this day.
+    source_day: date | None
 
 
 class SkippedOut(BaseModel):
@@ -203,12 +218,18 @@ def to_plan(row: dict[str, Any]) -> Plan:
         starts_on=date.fromisoformat(row["starts_on"]),
         ends_on=date.fromisoformat(row["ends_on"]) if row["ends_on"] else None,
         blocks=tuple(
-            Block(b["id"], b["weekday"], b["kind"], b["title"], b["start_min"], b["end_min"], b["fixed"])
+            Block(
+                b["id"], b["weekday"], b["kind"], b["title"], b["start_min"], b["end_min"], b["fixed"],
+                b.get("importance", "normal"), frozenset(date.fromisoformat(c["day"]) for c in b.get("checks") or []),
+            )
             for b in row["blocks"]
         ),
         overrides=tuple(
             Override(
-                o["id"], date.fromisoformat(o["day"]), o["block_id"], o["start_min"], o["end_min"], o["kind"], o["title"]
+                o["id"], date.fromisoformat(o["day"]), o["block_id"], o["start_min"], o["end_min"], o["kind"], o["title"],
+                source_block_id=o.get("source_block_id"),
+                source_day=date.fromisoformat(o["source_day"]) if o.get("source_day") else None,
+                done=bool(o.get("checks")),
             )
             for o in row["overrides"]
         ),
@@ -222,12 +243,13 @@ def load_plans(db: Supabase, start: date, end: date) -> list[Plan]:
         PLANS,
         params={
             "select": (
-                f"id,starts_on,ends_on,blocks:{BLOCKS}(id,weekday,kind,title,start_min,end_min,fixed),"
-                f"overrides:{OVERRIDES}(id,day,block_id,start_min,end_min,kind,title)"
+                f"id,starts_on,ends_on,blocks:{BLOCKS}(id,weekday,kind,title,start_min,end_min,fixed,importance,checks:{CHECKS}(day)),"
+                f"overrides:{OVERRIDES}(id,day,block_id,start_min,end_min,kind,title,source_block_id,source_day,checks:{CHECKS}(id))"
             ),
             "starts_on": f"lte.{end}",
             "or": f"(ends_on.is.null,ends_on.gte.{start})",
             "overrides.and": f"(day.gte.{start},day.lte.{end})",
+            "blocks.checks.and": f"(day.gte.{start},day.lte.{end})",
             "order": "starts_on.asc",
         },
     )
@@ -356,7 +378,7 @@ def list_plan_days(start: date, end: date, db: SupabaseDep) -> list[PlanDay]:
                 blocks=[
                     DayBlockOut(
                         block_id=b.block_id, override_id=b.override_id, kind=b.kind, title=b.title,
-                        start_min=b.start, end_min=b.end,
+                        start_min=b.start, end_min=b.end, importance=b.importance, done=b.done, source_day=b.source_day,
                     )
                     for b in blocks
                 ],
@@ -367,27 +389,58 @@ def list_plan_days(start: date, end: date, db: SupabaseDep) -> list[PlanDay]:
     return out
 
 
+def _block(db: Supabase, block_id: UUID) -> dict[str, Any]:
+    rows = db.rest("GET", BLOCKS, params={"id": f"eq.{block_id}", "select": "plan_id,weekday,kind"})
+    return one_or_404(rows, "Block")
+
+
+def _on_its_day(block: dict[str, Any], day: date) -> None:
+    if block["weekday"] != day.isoweekday():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The block isn't on that day")
+
+
+def _chain(db: Supabase, block_id: UUID, day: date, time: BlockTime, usual: bool) -> list[tuple[str, int, int]]:
+    """Commuting and getting ready that move with a work block; `usual` = in the template, without this day's changes."""
+    plan = plan_on(day, load_plans(db, day, day))
+    if plan is None:
+        return []
+    blocks = [b for b in day_blocks(day, replace(plan, overrides=()) if usual else plan, []) if b.block_id]
+    moved = next((b for b in blocks if b.block_id == str(block_id)), None)
+    return [(b.block_id, low, high) for b, low, high in work_chain(blocks, moved, time.start_min, time.end_min)] if moved else []
+
+
 @router.put("/plan-blocks/{block_id}", status_code=status.HTTP_204_NO_CONTENT)
-def move_block(block_id: UUID, body: BlockTime, db: SupabaseDep) -> Response:
-    """Another time every week (days changed on their own keep theirs)."""
+def move_block(block_id: UUID, body: BlockTime, db: SupabaseDep, day: date | None = None) -> Response:
+    """Another time every week (days changed on their own keep theirs). With `day`, a day of the plan on which the
+    block is, the way to and from work moves along."""
+    chain = _chain(db, block_id, day, body, usual=True) if day else []
     rows = db.rest("PATCH", BLOCKS, params={"id": f"eq.{block_id}", "select": "id"}, json=body.model_dump())
     one_or_404(rows, "Block")
+    parallel(*[
+        lambda b=b, low=low, high=high: db.rest(
+            "PATCH", BLOCKS, params={"id": f"eq.{b}", "select": "id"}, json={"start_min": low, "end_min": high}
+        )
+        for b, low, high in chain
+    ])
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/plan-blocks/{block_id}/days/{day}", status_code=status.HTTP_204_NO_CONTENT)
 def change_block_on(block_id: UUID, day: date, body: DayChange, db: SupabaseDep) -> Response:
-    """Another time on this day only, or left out."""
-    rows = db.rest("GET", BLOCKS, params={"id": f"eq.{block_id}", "select": "plan_id,weekday"})
-    block = one_or_404(rows, "Block")
-    if block["weekday"] != day.isoweekday():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The block isn't on that day")
+    """Another time on this day only, or left out. The way to and from work moves along with it."""
+    block = _block(db, block_id)
+    _on_its_day(block, day)
     times = body.time.model_dump() if body.time else {"start_min": None, "end_min": None}
+    chain = _chain(db, block_id, day, body.time, usual=False) if body.time and block["kind"] == "work" else []
+    rows = [(str(block_id), times["start_min"], times["end_min"]), *chain]
     db.rest(
         "POST",
         OVERRIDES,
         params={"on_conflict": "block_id,day"},
-        json={"plan_id": block["plan_id"], "block_id": str(block_id), "day": day.isoformat(), **times},
+        json=[
+            {"plan_id": block["plan_id"], "block_id": b, "day": day.isoformat(), "start_min": low, "end_min": high}
+            for b, low, high in rows
+        ],
         prefer="resolution=merge-duplicates,return=minimal",
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -395,6 +448,78 @@ def change_block_on(block_id: UUID, day: date, body: DayChange, db: SupabaseDep)
 
 @router.delete("/plan-blocks/{block_id}/days/{day}", status_code=status.HTTP_204_NO_CONTENT)
 def restore_block_on(block_id: UUID, day: date, db: SupabaseDep) -> Response:
-    """Back to the usual time on this day."""
-    db.rest("DELETE", OVERRIDES, params={"block_id": f"eq.{block_id}", "day": f"eq.{day}"}, prefer="return=minimal")
+    """Back to the usual time on this day; for work, with the way to and from it."""
+    ids = [str(block_id)]
+    if _block(db, block_id)["kind"] == "work" and (plan := plan_on(day, load_plans(db, day, day))):
+        ids += [b.block_id for b in day_blocks(day, plan, []) if b.kind in ("prep", "commute") and b.block_id]
+    db.rest("DELETE", OVERRIDES, params={"block_id": f"in.({','.join(ids)})", "day": f"eq.{day}"}, prefer="return=minimal")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class ImportanceIn(BaseModel):
+    importance: Importance
+
+
+@router.put("/plan-blocks/{block_id}/importance", status_code=status.HTTP_204_NO_CONTENT)
+def set_importance(block_id: UUID, body: ImportanceIn, db: SupabaseDep) -> Response:
+    """Before the whole ranking (high) or after it (low); every week."""
+    rows = db.rest("PATCH", BLOCKS, params={"id": f"eq.{block_id}", "select": "id"}, json=body.model_dump())
+    one_or_404(rows, "Block")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- done ---------------------------------------------------------------------------
+
+
+def _tick(db: Supabase, row: dict[str, str]) -> None:
+    db.rest(
+        "POST", CHECKS, params={"on_conflict": ",".join(row)}, json=row, prefer="resolution=ignore-duplicates,return=minimal"
+    )
+
+
+@router.put("/plan-blocks/{block_id}/days/{day}/done", status_code=status.HTTP_204_NO_CONTENT)
+def check_block(block_id: UUID, day: date, db: SupabaseDep) -> Response:
+    """Ticks a block off. If it was made up for on another day in the meantime, that one isn't needed."""
+    _on_its_day(_block(db, block_id), day)
+    _tick(db, {"block_id": str(block_id), "day": day.isoformat()})
+    source = {"source_block_id": f"eq.{block_id}", "source_day": f"eq.{day}"}
+    found = db.rest("GET", OVERRIDES, params={**source, "select": f"id,checks:{CHECKS}(id)"})
+    for extra in found:
+        if not extra["checks"]:
+            db.rest("DELETE", OVERRIDES, params={"id": f"eq.{extra['id']}"}, prefer="return=minimal")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/plan-blocks/{block_id}/days/{day}/done", status_code=status.HTTP_204_NO_CONTENT)
+def uncheck_block(block_id: UUID, day: date, db: SupabaseDep) -> Response:
+    db.rest("DELETE", CHECKS, params={"block_id": f"eq.{block_id}", "day": f"eq.{day}"}, prefer="return=minimal")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- extra blocks of one day --------------------------------------------------------
+
+
+@router.put("/plan-extras/{extra_id}", status_code=status.HTTP_204_NO_CONTENT)
+def move_extra(extra_id: UUID, body: BlockTime, db: SupabaseDep) -> Response:
+    params = {"id": f"eq.{extra_id}", "block_id": "is.null", "select": "id"}
+    one_or_404(db.rest("PATCH", OVERRIDES, params=params, json=body.model_dump()), "Block")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/plan-extras/{extra_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_extra(extra_id: UUID, db: SupabaseDep) -> Response:
+    params = {"id": f"eq.{extra_id}", "block_id": "is.null", "select": "id"}
+    one_or_404(db.rest("DELETE", OVERRIDES, params=params), "Block")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/plan-extras/{extra_id}/done", status_code=status.HTTP_204_NO_CONTENT)
+def check_extra(extra_id: UUID, db: SupabaseDep) -> Response:
+    _tick(db, {"override_id": str(extra_id)})
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/plan-extras/{extra_id}/done", status_code=status.HTTP_204_NO_CONTENT)
+def uncheck_extra(extra_id: UUID, db: SupabaseDep) -> Response:
+    db.rest("DELETE", CHECKS, params={"override_id": f"eq.{extra_id}"}, prefer="return=minimal")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 
 DAY = 1440
+Importance = Literal["low", "normal", "high"]
 Kind = Literal["sleep", "work", "prep", "commute", "meal", "study", "reading", "activity", "chores", "leisure", "other"]
 
 #: These go together with work: no breaks in between, and all gone on a day off.
