@@ -2,7 +2,8 @@
 
 from datetime import date, timedelta
 
-from app.apps.tasks.calendar.capacity import DayOff, WorkSchedule, capacity_minutes, day_off_on, event_minutes, is_work_day
+from app.apps.tasks.calendar.capacity import DayOff, WorkSchedule, day_off_on, day_time
+from app.apps.tasks.calendar.plan_days import Plan, planned_day
 from app.apps.tasks.calendar.schemas import Occurrence
 from app.apps.tasks.todo.schemas import Day, DayOffInfo, EventChip, Task, counts_for
 
@@ -45,12 +46,14 @@ def build_days(
     days_off: list[DayOff],
     events: list[Occurrence] | None = None,
     me: str | None = None,
+    plans: list[Plan] | None = None,
 ) -> tuple[list[Day], list[Task]]:
     """Overdue days (oldest first), today, the next 6 days, then later days up to 2 weeks that have tasks.
 
     Missed routine occurrences are not shown. A past day is shown while it has an undone task, together with
     the tasks already done on it (ticked off late, they still count on that day). Calendar events show on
     their days (already sorted: all-day first, then by time) and take away task time.
+    A day with a week plan has the time of the plan's chores blocks, others that of the work schedule.
     With `me`, planned time counts only the tasks that are `me`'s to do (see `counts_for`).
     """
     events = events or []
@@ -71,16 +74,18 @@ def build_days(
     shown += [today + timedelta(days=n) for n in range(WEEK_AHEAD + 1)]
     shown += sorted(d for d in by_day if d > today + timedelta(days=WEEK_AHEAD))
 
+    def time_on(day: date) -> dict:
+        spans = [o.span() for o in _on(events, day)]
+        return day_time(day, schedule, days_off, spans, planned_day(day, plans or [], days_off)).__dict__
+
     days = [
         Day(
             date=day,
             is_today=day == today,
             is_overdue=day < today,
-            is_work_day=is_work_day(day, schedule, days_off),
             day_off=DayOffInfo(kind=off.kind, label=off.label) if (off := day_off_on(day, days_off)) else None,
-            capacity_min=capacity_minutes(day, schedule, days_off),
             planned_min=sum(t.duration_min or 0 for t in by_day.get(day, []) if me is None or counts_for(t, me)),
-            event_min=event_minutes(day, [o.span() for o in _on(events, day)], schedule, days_off),
+            **time_on(day),
             events=[EventChip(**o.model_dump(include=set(EventChip.model_fields))) for o in _on(events, day)],
             tasks=sorted(by_day.get(day, []), key=_day_order),
         )

@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel
 
 from app.apps.tasks.calendar.absences import load_days_off
+from app.apps.tasks.calendar.plans import load_plans
 from app.apps.tasks.calendar.router import MAX_RANGE_DAYS, load_occurrences, load_schedule
 from app.core.supabase import Supabase, SupabaseDep, one_or_404, parallel
 from app.ecosystem.events import emit_safely
@@ -129,10 +130,11 @@ def read_days(
                 prefer="return=minimal",
             )
         )
-    days_off, *written = parallel(*calls)
+    calls.append(lambda: load_plans(db, first, end))
+    days_off, *written, plans = parallel(*calls)
     if missing:
         tasks += [Task(**r) for r in written[0]]
-    days, inbox = build_days(tasks, day, schedule.to_capacity(), days_off, events, me=db.user_id)
+    days, inbox = build_days(tasks, day, schedule.to_capacity(), days_off, events, me=db.user_id, plans=plans)
     return DaysFeed(today=day, days=days, inbox=inbox)
 
 

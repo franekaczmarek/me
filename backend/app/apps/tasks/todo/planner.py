@@ -13,8 +13,10 @@ import anthropic
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.apps.tasks.calendar.capacity import DayOff, WorkSchedule, capacity_minutes, event_minutes, is_work_day
+from app.apps.tasks.calendar.capacity import DayOff, WorkSchedule, day_time
 from app.apps.tasks.calendar.absences import load_days_off
+from app.apps.tasks.calendar.plan_days import Plan, planned_day
+from app.apps.tasks.calendar.plans import load_plans
 from app.apps.tasks.calendar.router import load_occurrences, load_schedule
 from app.apps.tasks.calendar.schemas import Occurrence
 from app.core.claude import ClaudeDep, ask_structured
@@ -155,9 +157,13 @@ def build_context(
     schedule: WorkSchedule,
     days_off: list[DayOff],
     events: list[Occurrence] | None = None,
+    plans: list[Plan] | None = None,
 ) -> dict[str, Any]:
     dates = window(today, days)
     on_day = {d: [o for o in events or [] if o.start_date <= d <= o.end_date] for d in dates}
+    time = {
+        d: day_time(d, schedule, days_off, [o.span() for o in on_day[d]], planned_day(d, plans or [], days_off)) for d in dates
+    }
     movable = [t for t in tasks if is_movable(t, dates[-1])]
     movable_ids = {t.id for t in movable}
     booked = {d: 0 for d in dates}
@@ -170,12 +176,8 @@ def build_context(
             {
                 "date": d.isoformat(),
                 "weekday": d.strftime("%A"),
-                "work_day": is_work_day(d, schedule, days_off),
-                "available_min": max(
-                    0,
-                    capacity_minutes(d, schedule, days_off)
-                    - event_minutes(d, [o.span() for o in on_day[d]], schedule, days_off),
-                ),
+                "work_day": time[d].is_work_day,
+                "available_min": max(0, time[d].capacity_min - time[d].event_min),
                 "booked_min": booked[d],
                 "events": [_describe(o) for o in on_day[d]],
             }
@@ -306,6 +308,7 @@ def propose_plan(body: PlanRequest, db: SupabaseDep, claude: ClaudeDep) -> Propo
         load_schedule(db).to_capacity(),
         load_days_off(db, today, last),
         load_occurrences(db, today, last),
+        load_plans(db, today, last),
     )
     if not context["tasks"]:
         return Proposal(summary="Nothing to plan: there are no movable tasks.", changes=[], warnings=[], days=[])

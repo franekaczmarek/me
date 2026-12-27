@@ -95,3 +95,18 @@ def busy_minutes(events: list[EventSpan], day: date, work_hours: tuple[time, tim
         if work_hours:
             total -= _overlap(event, datetime.combine(day, work_hours[0]), datetime.combine(day, work_hours[1]))
     return total
+
+
+def busy_intervals(events: list[EventSpan], day: date) -> list[tuple[int, int]]:
+    """Timed events on `day` in minutes from midnight."""
+    midnight = datetime.combine(day, time())
+    out = []
+    for e in events:
+        if e.start_time is None or e.end_time is None:
+            continue
+        start = datetime.combine(e.start_date, e.start_time) - midnight
+        end = datetime.combine(e.end_date, e.end_time) - midnight
+        low, high = max(start, timedelta(0)), min(end, timedelta(days=1))
+        if high > low:
+            out.append((int(low.total_seconds() // 60), int(high.total_seconds() // 60)))
+    return out

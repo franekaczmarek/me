@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, time
 from typing import Literal
 
-from app.apps.tasks.calendar.events import EventSpan, busy_minutes
+from app.apps.tasks.calendar.events import EventSpan, busy_intervals, busy_minutes
 
 
 @dataclass(frozen=True)
@@ -58,3 +58,54 @@ def event_minutes(day: date, events: list[EventSpan], schedule: WorkSchedule, da
     """Task time that events take on `day` (outside work hours on a work day)."""
     hours = (schedule.work_start, schedule.work_end) if is_work_day(day, schedule, days_off) else None
     return busy_minutes(events, day, hours)
+
+
+@dataclass(frozen=True)
+class PlannedDay:
+    """A day of the week plan, as far as task time is concerned."""
+
+    work_day: bool
+    #: Blocks for chores, in minutes from midnight: the time for tasks.
+    chores: tuple[tuple[int, int], ...] = ()
+
+
+@dataclass(frozen=True)
+class DayTime:
+    is_work_day: bool
+    capacity_min: int
+    #: Task time that events take.
+    event_min: int
+
+
+def day_time(
+    day: date,
+    schedule: WorkSchedule,
+    days_off: list[DayOff],
+    events: list[EventSpan],
+    planned: PlannedDay | None = None,
+) -> DayTime:
+    """Time for tasks on `day`: the plan's chores blocks, or the work schedule on days without a plan."""
+    if planned is None:
+        return DayTime(
+            is_work_day(day, schedule, days_off),
+            capacity_minutes(day, schedule, days_off),
+            event_minutes(day, events, schedule, days_off),
+        )
+    off = day_off_on(day, days_off)
+    if off and off.kind == "sick":
+        return DayTime(False, 0, 0)
+    chores = sum(end - start for start, end in planned.chores)
+    busy = busy_intervals(events, day)
+    left = sum(_uncovered(start, end, busy) for start, end in planned.chores)
+    return DayTime(planned.work_day, chores, chores - left)
+
+
+def _uncovered(start: int, end: int, busy: list[tuple[int, int]]) -> int:
+    """Minutes of [start, end) that no busy interval covers."""
+    free, at = 0, start
+    for low, high in sorted(busy):
+        if high <= at or low >= end:
+            continue
+        free += max(0, low - at)
+        at = max(at, high)
+    return free + max(0, end - at)

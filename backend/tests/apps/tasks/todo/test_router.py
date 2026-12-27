@@ -161,7 +161,10 @@ def test_days_feed_without_sync_only_reads(api: TestClient, fake_db: FakeSupabas
     assert requests_to(fake_db, "/rest/v1/todo_routines") == []
     paths = sorted(r.url.path for r in fake_db.requests)
     assert paths == sorted(
-        ["/rest/v1/todo_tasks", "/rest/v1/calendar_days_off", "/rest/v1/calendar_work_schedule", "/rest/v1/calendar_events"]
+        [
+            "/rest/v1/todo_tasks", "/rest/v1/calendar_days_off", "/rest/v1/calendar_work_schedule",
+            "/rest/v1/calendar_events", "/rest/v1/calendar_plans",
+        ]
     )
 
 
