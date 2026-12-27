@@ -15,6 +15,8 @@ import {
   SNAP,
   snap,
   taskItems,
+  taskOf,
+  timedTasks,
   timeOf,
   weekSegments,
 } from "@/lib/tasks/calendar/grid";
@@ -23,6 +25,7 @@ import type { Bill, DayBlock, Occurrence, PlanDay } from "@/lib/tasks/calendar/t
 import { darken, lighten, withAlpha } from "@/lib/colors";
 import type { Task } from "@/lib/tasks/todo/types";
 import { useIsOver } from "@/components/tasks/todo/dnd";
+import { PRIORITY_COLOR } from "@/components/tasks/todo/TaskRow";
 import { DayOffMenu } from "./DayOffMenu";
 import type { EventDefaults } from "./EventForm";
 import { Item } from "./MonthView";
@@ -59,6 +62,8 @@ type Props = {
   onToggleTask: (task: Task) => void;
   onOpenTask: (task: Task) => void;
   onOpenBill: (bill: Bill) => void;
+  /** A task with an hour was dragged; a new length comes only from its bottom edge. */
+  onMoveTask?: (task: Task, change: TimeChange, resized: boolean) => void;
   onShowDay?: (day: string) => void;
   onSetDayOff: (day: string, kind: AbsenceKind | null) => void;
 };
@@ -87,7 +92,7 @@ const nowMinutes = () => {
 };
 
 export function TimeGrid(props: Props) {
-  const { days, today, occurrences, tasks, bills, daysOff, workStart, workEnd, onCreate, onOpen, onMove, onToggleTask, onOpenTask, onOpenBill, onShowDay, onSetDayOff, planDays, onOpenBlock, onMoveBlock } = props;
+  const { days, today, occurrences, tasks, bills, daysOff, workStart, workEnd, onCreate, onOpen, onMove, onToggleTask, onOpenTask, onOpenBill, onShowDay, onSetDayOff, planDays, onOpenBlock, onMoveBlock, onMoveTask } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const columns = useRef<(HTMLDivElement | null)[]>([]);
   const ghost = useRef<HTMLDivElement>(null);
@@ -106,7 +111,7 @@ export function TimeGrid(props: Props) {
     if (scroller.current) scroller.current.scrollTop = Math.max(0, (workStart - 60) * PX - 8);
   }, [workStart]);
 
-  const allDay: CalendarItem[] = [...occurrences.filter((o) => !isTimedSingleDay(o)), ...billItems(bills), ...taskItems(tasks)];
+  const allDay: CalendarItem[] = [...occurrences.filter((o) => !isTimedSingleDay(o)), ...billItems(bills), ...taskItems(tasks.filter((t) => !t.planned_time))];
   const segments = weekSegments(days, allDay);
   const lanes = segments.reduce((n, s) => Math.max(n, s.lane + 1), 0);
   const template = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` };
@@ -282,7 +287,7 @@ export function TimeGrid(props: Props) {
             ))}
           </div>
           {days.map((day, dayIndex) => {
-            const placed = layoutDay(occurrences.filter((o) => o.start_date === day));
+            const placed = layoutDay([...occurrences, ...timedTasks(tasks)].filter((o) => o.start_date === day));
             const off = dayOff(day);
             const plan = planDays?.find((d) => d.date === day);
             return (
@@ -292,6 +297,8 @@ export function TimeGrid(props: Props) {
                   columns.current[dayIndex] = el;
                 }}
                 data-col-day={day}
+                data-drop-date={day}
+                data-drop-hours
                 aria-label={`Hours of ${longDay(day)}`}
                 onPointerDown={(e) => {
                   if (e.target === e.currentTarget) begin(e, { kind: "create", dayIndex });
@@ -314,9 +321,23 @@ export function TimeGrid(props: Props) {
                     }
                   />
                 ))}
-                {placed.map((p) => (
-                  <TimedEvent key={`${p.occurrence.id}-${p.occurrence.occurrence_date}`} placed={p} onOpen={onOpen} onPress={(e, kind, el) => begin(e, { kind, dayIndex, el, from: { start: p.start, end: minutesOf(p.occurrence.end_time!) }, onDrop: (r) => onMove(p.occurrence, r) })} />
-                ))}
+                {placed.map((p) => {
+                  const task = taskOf(p.occurrence);
+                  const press = (e: React.PointerEvent, kind: "move" | "resize", el: HTMLElement) =>
+                    begin(e, {
+                      kind,
+                      dayIndex,
+                      el,
+                      from: { start: p.start, end: minutesOf(p.occurrence.end_time!) },
+                      onDrop: (r) => (task ? onMoveTask?.(task, r, kind === "resize") : onMove(p.occurrence, r)),
+                    });
+                  const key = `${p.occurrence.id}-${p.occurrence.occurrence_date}`;
+                  return task ? (
+                    <TimedTaskBox key={key} placed={p} task={task} onToggle={onToggleTask} onOpen={onOpenTask} onPress={press} />
+                  ) : (
+                    <TimedEvent key={key} placed={p} onOpen={onOpen} onPress={press} />
+                  );
+                })}
                 {day === today && (
                   <div aria-label="Now" className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-[#ff6b57]" style={{ top: now * PX }}>
                     <span className="absolute -top-[5px] -left-[5px] size-3 rounded-full bg-[#ff6b57]" />
@@ -394,6 +415,66 @@ function PlanBlock({ block: b, onOpen, onPress }: PlanBlockProps) {
         {b.override_id && <span aria-hidden>•</span>}
       </button>
       {draggable && height > 24 && <span aria-hidden data-resize onPointerDown={press("resize")} className="pointer-events-auto absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize" />}
+    </div>
+  );
+}
+
+type TimedTaskProps = {
+  placed: Placed;
+  task: Task;
+  onToggle: (task: Task) => void;
+  onOpen: (task: Task) => void;
+  onPress: (e: React.PointerEvent, kind: "move" | "resize", el: HTMLElement) => void;
+};
+
+/** A to-do task at its hour: tick it off, open it, or drag it to another time. */
+function TimedTaskBox({ placed: p, task, onToggle, onOpen, onPress }: TimedTaskProps) {
+  const done = task.status === "done";
+  const press = (kind: "move" | "resize") => (e: React.PointerEvent) => {
+    if (e.pointerType === "touch" || done) return;
+    e.preventDefault();
+    onPress(e, kind, (e.currentTarget as HTMLElement).parentElement!);
+  };
+  return (
+    <div
+      data-timed-task={task.id}
+      className={`absolute z-[1] flex items-start gap-1 overflow-hidden rounded-lg border border-dashed border-stone-400 bg-white pt-0.5 pl-0.5 text-[11px] leading-tight hover:z-[2] dark:border-zinc-500 dark:bg-zinc-900 ${done ? "opacity-60" : ""}`}
+      style={{
+        top: p.start * PX + 1,
+        height: (p.end - p.start) * PX - 2,
+        left: `calc(${(p.col / p.cols) * 100}% + 2px)`,
+        width: `calc(${100 / p.cols}% - 4px)`,
+        willChange: "transform",
+      }}
+    >
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={done}
+        aria-label={`${done ? "Reopen" : "Complete"} ${task.title}`}
+        onClick={() => onToggle(task)}
+        className="grid size-3.5 shrink-0 place-items-center rounded-full border-[1.5px] text-[8px] text-white"
+        style={{ borderColor: PRIORITY_COLOR[task.priority], background: done ? PRIORITY_COLOR[task.priority] : undefined }}
+      >
+        {done && "✓"}
+      </button>
+      <button
+        type="button"
+        aria-label={`Task: ${task.title}, ${formatTime(task.planned_time!)}`}
+        onPointerDown={press("move")}
+        onClick={() => onOpen(task)}
+        className={`flex h-full min-w-0 flex-1 flex-col justify-start text-left font-medium select-none ${
+          done ? "text-stone-500 line-through dark:text-zinc-400" : "cursor-grab text-stone-800 active:cursor-grabbing dark:text-zinc-100"
+        }`}
+      >
+        <span className="block truncate">{task.title}</span>
+        {p.end - p.start >= 45 && (
+          <span data-time className="block truncate font-normal opacity-75">
+            {formatTime(p.occurrence.start_time!)}
+          </span>
+        )}
+      </button>
+      {!done && <span aria-hidden data-resize onPointerDown={press("resize")} className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize" />}
     </div>
   );
 }

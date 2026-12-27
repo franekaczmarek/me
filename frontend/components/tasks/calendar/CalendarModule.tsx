@@ -26,6 +26,7 @@ import { MonthView } from "./MonthView";
 import { PlanDialog } from "./PlanDialog";
 import { SummaryCard, UpcomingCard } from "./SideCards";
 import { SmartEventAdd } from "./SmartEventAdd";
+import { SlotsDialog } from "./SlotsDialog";
 import { SuggestDialog } from "./SuggestDialog";
 import { type TimeChange, TimeGrid } from "./TimeGrid";
 import { WorkSettings } from "./WorkSettings";
@@ -108,6 +109,8 @@ export function CalendarModule() {
   const [attempt, setAttempt] = useState(0);
   const [planning, setPlanning] = useState(false);
   const [showPlan, setShowPlan] = useState(savedShowPlan);
+  // Hours for tasks: a plain proposal, or one that clears sick days.
+  const [slots, setSlots] = useState<{ sick?: { start: string; end: string } } | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   const sideRef = useRef<HTMLDivElement>(null);
 
@@ -248,15 +251,32 @@ export function CalendarModule() {
       () => (task.status === "done" ? todoApi.reopenTask(task.id) : todoApi.completeTask(task.id)),
     );
 
-  function moveTask(task: Task, day: string | null) {
+  /** Dropped on a day, or on an hour of it. Another day without an hour clears the old one. */
+  function moveTask(task: Task, day: string | null, time?: string) {
     if (!day) return;
-    actOnTask(task, (t) => ({ ...t, planned_date: day }), () => todoApi.updateTask(task.id, { planned_date: day }));
+    actOnTask(
+      task,
+      (t) => ({ ...t, planned_date: day, planned_time: time ? `${time}:00` : null }),
+      () => todoApi.updateTask(task.id, { planned_date: day, ...(time ? { planned_time: time } : {}) }),
+    );
+  }
+
+  /** A task dragged in the time grid: another hour, or another length from its bottom edge. */
+  function moveTimedTask(task: Task, change: TimeChange, resized: boolean) {
+    const time = timeOf(change.start);
+    const length = resized ? { duration_min: change.end - change.start } : {};
+    actOnTask(
+      task,
+      (t) => ({ ...t, planned_date: change.date, planned_time: `${time}:00`, ...length }),
+      () => todoApi.updateTask(task.id, { planned_date: change.date, planned_time: time, ...length }),
+    );
   }
 
   async function setDayOff(day: string, kind: AbsenceKind | null) {
     setActionError(null);
     try {
       await calendarApi.setDayOff(day, kind);
+      if (kind === "sick") setSlots({ sick: { start: day, end: day } });
       await reload();
     } catch (e) {
       setActionError((e as Error).message);
@@ -447,6 +467,7 @@ export function CalendarModule() {
               planDays={showPlan ? planDays : undefined}
               onOpenBlock={(day, block) => block.block_id && setPanel({ mode: "block", day, blockId: block.block_id })}
               onMoveBlock={moveBlock}
+              onMoveTask={moveTimedTask}
               workStart={hours.start}
               workEnd={hours.end}
               onCreate={(defaults) => setPanel({ mode: "new", defaults })}
@@ -543,17 +564,18 @@ export function CalendarModule() {
               <button type="button" onClick={() => setPanel(null)} className={`${secondary} self-start`}>
                 ← Back to summary
               </button>
-              <WorkSettings onChanged={() => reload().catch(() => {})} />
+              <WorkSettings onChanged={() => reload().catch(() => {})} onSick={(start, end) => setSlots({ sick: { start, end } })} />
             </>
           ) : (
             <>
-              {planDays.length > 0 && <BalanceCard days={planDays} onRestore={restoreBlock} />}
+              {planDays.length > 0 && <BalanceCard days={planDays} onRestore={restoreBlock} onSchedule={() => setSlots({})} />}
               <SummaryCard summary={summary?.month ?? null} />
               <UpcomingCard upcoming={summary?.upcoming ?? null} onOpen={(item) => openEvent(item.id)} />
             </>
           )}
         </div>
       </div>
+      {slots && <SlotsDialog today={today} sick={slots.sick} onClose={() => setSlots(null)} onApplied={() => reload().catch(() => {})} />}
       {planning && <PlanDialog today={today} day={first <= today && today <= last ? today : first} onClose={() => setPlanning(false)} onSaved={() => reload().catch(() => {})} />}
       {suggesting && <SuggestDialog today={today} onClose={() => setSuggesting(false)} onApplied={() => reload().catch(() => {})} />}
     </DragProvider>

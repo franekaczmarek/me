@@ -35,6 +35,12 @@ export function TaskRow({ task, today, overdue, onToggle, onOpen, onMove, onSkip
   const ring = done ? "#34c38f" : task.priority === "high" ? "#ff6b57" : "#c7c7cc";
   // The grey line under the title: where the task comes from, who it's for, when it's due.
   const metaParts: React.ReactNode[] = [];
+  if (task.planned_time)
+    metaParts.push(
+      <span key="t" className="font-medium text-stone-700 tabular-nums dark:text-zinc-300">
+        {task.planned_time.slice(0, 5)}
+      </span>,
+    );
   if (task.priority === "high" && !done) metaParts.push(<span key="p" className="font-medium text-[#d9472f] dark:text-[#ff8a7a]">High priority</span>);
   if (task.routine_id) metaParts.push(<span key="r" aria-label="Recurring" title="Recurring">↻ Routine</span>);
   if (task.fixed_day) metaParts.push(<span key="f" aria-label="Fixed to this day" title="Must happen this day">📌 Fixed day</span>);

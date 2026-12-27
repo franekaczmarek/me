@@ -22,7 +22,7 @@ const todoApi = vi.hoisted(() => ({
 vi.mock("@/lib/tasks/todo/api", () => ({ todoApi, localToday: () => "2026-03-04" }));
 const household = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("@/lib/useHousehold", () => ({ useHousehold: () => household.current, resetHouseholdCache: () => {} }));
-const calendarApi = vi.hoisted(() => ({ suggest: vi.fn(), applySuggestions: vi.fn(), setDayOff: vi.fn() }));
+const calendarApi = vi.hoisted(() => ({ suggest: vi.fn(), applySuggestions: vi.fn(), setDayOff: vi.fn(), sickProposal: vi.fn(), taskSlots: vi.fn() }));
 vi.mock("@/lib/tasks/calendar/api", () => ({ calendarApi }));
 
 const TODAY = "2026-03-04";
@@ -346,12 +346,24 @@ describe("TodoModule", () => {
   it("marks a day as sick and shows why a day is off", async () => {
     todoApi.days.mockResolvedValue({ ...feed, days: [day(TODAY), day("2026-03-05", { is_work_day: false, day_off: { kind: "sick", label: "Flu" } })] });
     calendarApi.setDayOff.mockResolvedValue(undefined);
+    calendarApi.sickProposal.mockResolvedValue({ blocks: [], changes: [], unplaced: [] });
     render(<TodoModule />);
     const today = await screen.findByRole("region", { name: /^Today/ });
     expect(within(card(/^Tomorrow/)).getByText(/Flu/)).toBeInTheDocument();
     await userEvent.selectOptions(within(today).getByRole("combobox", { name: /Day off or sick/ }), "Sick leave");
     expect(calendarApi.setDayOff).toHaveBeenCalledWith(TODAY, "sick");
+    await waitFor(() => expect(calendarApi.sickProposal).toHaveBeenCalledWith(TODAY, TODAY, TODAY, expect.stringMatching(/^\d\d:\d\d$/)));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); // nothing to ask about
     await userEvent.selectOptions(within(card(/^Tomorrow/)).getByRole("combobox", { name: /Day off or sick/ }), "Normal day");
     expect(calendarApi.setDayOff).toHaveBeenLastCalledWith("2026-03-05", null);
+  });
+
+  it("shows a task's hour and offers hours for the others", async () => {
+    todoApi.days.mockResolvedValue({ ...feed, days: [day(TODAY, { tasks: [{ ...feed.days[0].tasks[0], title: "Call", planned_time: "17:30:00" }] })] });
+    calendarApi.taskSlots.mockResolvedValue({ has_plan: false, changes: [], unplaced: [] });
+    render(<TodoModule />);
+    expect(await screen.findByText("17:30")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Schedule tasks" }));
+    expect(await screen.findByText(/Make a week plan in the calendar first/)).toBeInTheDocument();
   });
 });

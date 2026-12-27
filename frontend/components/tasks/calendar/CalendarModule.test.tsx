@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bill, CalendarEvent, PlanDay, Occurrence, Summary } from "@/lib/tasks/calendar/types";
@@ -15,6 +15,9 @@ const calendarApi = vi.hoisted(() => ({
   bills: vi.fn(),
   payBill: vi.fn(),
   planDays: vi.fn(),
+  taskSlots: vi.fn(),
+  sickProposal: vi.fn(),
+  applyTaskSlots: vi.fn(),
   changeBlockOn: vi.fn(),
   moveBlock: vi.fn(),
   restoreBlockOn: vi.fn(),
@@ -352,6 +355,33 @@ describe("CalendarModule", () => {
     expect(todoApi.updateTask).toHaveBeenCalledWith("t1", { planned_date: "2026-10-16" });
   });
 
+  it("gives a task the hour it is dropped on", async () => {
+    localStorage.setItem("me.calendar.view", "week");
+    todoApi.tasks.mockResolvedValue([{ ...wine, planned_date: "2026-10-09" }]);
+    todoApi.updateTask.mockResolvedValue({});
+    render(<CalendarModule />);
+    const chip = await screen.findByRole("button", { name: "Task: Buy wine" });
+    const target = screen.getByLabelText("Hours of Friday 9 October");
+    vi.spyOn(target, "getBoundingClientRect").mockReturnValue({ top: 0, height: 960 } as DOMRect);
+    document.elementFromPoint = vi.fn(() => target);
+    fireEvent.pointerDown(chip, { button: 0, clientX: 0, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 300, clientY: 705, pointerId: 1 });
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    expect(todoApi.updateTask).toHaveBeenLastCalledWith("t1", { planned_date: "2026-10-09", planned_time: "17:30" });
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Task: Buy wine/ })).toBeInTheDocument());
+  });
+
+  it("asks what to let go of after a sick day is added", async () => {
+    localStorage.setItem("me.calendar.view", "day");
+    calendarApi.setDayOff.mockResolvedValue(undefined);
+    calendarApi.sickProposal.mockResolvedValue({ blocks: [], changes: [{ task_id: "t1", title: "Buy wine", from_date: "2026-10-11", to_date: "2026-10-12", to_time: null, minutes: 30, estimated: true }], unplaced: [] });
+    render(<CalendarModule />);
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: /Day off or sick/ }), "Sick leave");
+    const dialog = await screen.findByRole("dialog", { name: "Sick days" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Leave as it is" }));
+    expect(calendarApi.applyTaskSlots).not.toHaveBeenCalled();
+  });
+
   it("prepares tasks from upcoming events with Claude", async () => {
     calendarApi.suggest.mockResolvedValue({
       suggestions: [
@@ -415,6 +445,7 @@ describe("CalendarModule", () => {
     calendarApi.setDayOff.mockResolvedValue(undefined);
     localStorage.setItem("me.calendar.view", "day");
     render(<CalendarModule />);
+    calendarApi.sickProposal.mockResolvedValue({ blocks: [], changes: [], unplaced: [] });
     await userEvent.selectOptions(await screen.findByRole("combobox", { name: /Day off or sick/ }), "Sick leave");
     expect(calendarApi.setDayOff).toHaveBeenCalledWith("2026-10-11", "sick");
   });

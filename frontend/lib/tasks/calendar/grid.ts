@@ -185,7 +185,7 @@ export function taskItems(tasks: Task[]): TaskItem[] {
       end_date: task.planned_date!,
       occurrence_date: task.planned_date!,
       all_day: true,
-      start_time: null,
+      start_time: task.planned_time ?? null,
     }));
 }
 
@@ -209,6 +209,37 @@ export const billItems = (bills: Bill[]): BillItem[] =>
 export function withoutReminders(tasks: Task[], bills: Bill[]): Task[] {
   const shown = new Set(bills.map((b) => b.id));
   return tasks.filter((t) => t.source_app !== "budget" || !shown.has(t.source_ref ?? ""));
+}
+
+/** Minutes drawn for a task without an estimate. */
+const TASK_MINUTES = 30;
+
+/** A task with an hour, laid out among the events of the time grid. */
+export type TimedTask = Occurrence & { task: Task };
+
+export const taskOf = (o: Occurrence): Task | undefined => (o as TimedTask).task;
+
+export function timedTasks(tasks: Task[]): TimedTask[] {
+  return tasks
+    .filter((t) => t.planned_date && t.planned_time)
+    .map((task) => ({
+      task,
+      id: `task-${task.id}`,
+      title: task.title,
+      notes: "",
+      location: "",
+      start_date: task.planned_date!,
+      end_date: task.planned_date!,
+      start_time: task.planned_time!,
+      end_time: `${timeOf(minutesOf(task.planned_time!) + (task.duration_min ?? TASK_MINUTES))}:00`,
+      color: "#ffa36c",
+      recurrence: "none",
+      recurrence_until: null,
+      add_to_timeline: false,
+      timeline_event_id: null,
+      all_day: false,
+      occurrence_date: task.planned_date!,
+    }));
 }
 
 export type CalendarItem = Occurrence | TaskItem | BillItem;

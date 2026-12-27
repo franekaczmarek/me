@@ -64,15 +64,17 @@ const study = { block_id: "b1", override_id: null, kind: "study" as const, title
 const sleep = { block_id: "b2", override_id: null, kind: "sleep" as const, title: "Sleep", start_min: 0, end_min: 420 };
 const PLAN = [{ date: "2026-10-13", plan_id: "p", blocks: [sleep, study], skipped: [], minutes: {}, event_min: 0, break_min: 0, free_min: 0, gaps: [] }];
 
+const call = { ...wine, id: "t2", title: "Call", planned_date: "2026-10-12", planned_time: "17:00:00" };
+
 function setup(occurrences = [doctor, trip]) {
-  const props = { onCreate: vi.fn(), onOpen: vi.fn(), onMove: vi.fn(), onShowDay: vi.fn(), onToggleTask: vi.fn(), onOpenTask: vi.fn(), onSetDayOff: vi.fn(), onOpenBill: vi.fn(), onOpenBlock: vi.fn(), onMoveBlock: vi.fn() };
+  const props = { onCreate: vi.fn(), onOpen: vi.fn(), onMove: vi.fn(), onShowDay: vi.fn(), onToggleTask: vi.fn(), onOpenTask: vi.fn(), onSetDayOff: vi.fn(), onOpenBill: vi.fn(), onOpenBlock: vi.fn(), onMoveBlock: vi.fn(), onMoveTask: vi.fn() };
   render(
     <DragProvider onDrop={vi.fn()}>
     <TimeGrid
       days={DAYS}
       today="2026-10-14"
       occurrences={occurrences}
-      tasks={[wine]}
+      tasks={[wine, call]}
       bills={[]}
       planDays={PLAN}
       daysOff={[{ id: "d1", start_date: "2026-10-17", end_date: "2026-10-17", label: "Holiday", kind: "day_off" }]}
@@ -199,5 +201,24 @@ describe("TimeGrid", () => {
     const props = setup();
     drag(screen.getByRole("button", { name: /^Sleep/ }), { x: 150, y: at(5) }, { x: 150, y: at(65) });
     expect(props.onMoveBlock).not.toHaveBeenCalled();
+  });
+
+  it("shows a task at its hour, not in the all-day row", async () => {
+    const props = setup();
+    const box = within(column("2026-10-12")).getByRole("button", { name: "Task: Call, 17:00" });
+    expect(within(screen.getByRole("row", { name: "All day" })).queryByText("Call")).not.toBeInTheDocument();
+    await userEvent.click(box);
+    expect(props.onOpenTask).toHaveBeenCalledWith(call);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Complete Call" }));
+    expect(props.onToggleTask).toHaveBeenCalledWith(call);
+  });
+
+  it("drags a task to another hour or length", () => {
+    const props = setup();
+    const box = screen.getByRole("button", { name: "Task: Call, 17:00" });
+    drag(box, { x: 50, y: at(1025) }, { x: 150, y: at(1025 + 61) });
+    expect(props.onMoveTask).toHaveBeenLastCalledWith(call, { date: "2026-10-13", start: 1080, end: 1110 }, false);
+    drag(box.parentElement!.querySelector("[data-resize]")!, { x: 50, y: at(1050) }, { x: 50, y: at(1080) });
+    expect(props.onMoveTask).toHaveBeenLastCalledWith(call, { date: "2026-10-12", start: 1020, end: 1080 }, true);
   });
 });

@@ -29,6 +29,7 @@ export function TaskForm({ task, defaultDate = null, submitLabel, onSave, onCanc
   const [notes, setNotes] = useState(task?.notes ?? "");
   const [inInbox, setInInbox] = useState(task ? task.planned_date === null : defaultDate === null);
   const [plannedDate, setPlannedDate] = useState(task?.planned_date ?? defaultDate ?? "");
+  const [time, setTime] = useState(task?.planned_time?.slice(0, 5) ?? "");
   const [deadline, setDeadline] = useState(task?.deadline ?? "");
   const [duration, setDuration] = useState(task?.duration_min ? String(task.duration_min) : "");
   const [priority, setPriority] = useState<Priority>(task?.priority ?? "normal");
@@ -65,6 +66,7 @@ export function TaskForm({ task, defaultDate = null, submitLabel, onSave, onCanc
         title: title.trim(),
         notes,
         planned_date: inInbox ? null : plannedDate,
+        planned_time: inInbox ? null : time || null,
         deadline: deadline || null,
         duration_min: minutes,
         priority,
@@ -91,6 +93,7 @@ export function TaskForm({ task, defaultDate = null, submitLabel, onSave, onCanc
         {!inInbox && (
           <>
             <Field label="Day" type="date" value={plannedDate} onChange={(e) => setPlannedDate(e.target.value)} />
+            <Field label="Time (optional)" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={fixedDay} onChange={(e) => setFixedDay(e.target.checked)} />
               Must happen this day (the planner won&apos;t move it)

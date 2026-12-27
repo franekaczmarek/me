@@ -1,13 +1,13 @@
 "use client";
 
-import { card, meta, sectionTitle } from "@/components/styles";
+import { card, meta, secondary, sectionTitle } from "@/components/styles";
 import { shortDay } from "@/lib/tasks/calendar/format";
 import { clock, KINDS, totals } from "@/lib/tasks/calendar/plan";
 import type { PlanDay } from "@/lib/tasks/calendar/types";
 import { formatMinutes } from "@/lib/tasks/todo/format";
 
 /** Where the planned time goes, and how much is left on each day. */
-export function BalanceCard({ days, onRestore }: { days: PlanDay[]; onRestore: (day: string, blockId: string) => void }) {
+export function BalanceCard({ days, onRestore, onSchedule }: { days: PlanDay[]; onRestore: (day: string, blockId: string) => void; onSchedule: () => void }) {
   const sum = (pick: (d: PlanDay) => number) => days.reduce((n, d) => n + pick(d), 0);
   const one = days.length === 1 ? days[0] : null;
   const skipped = days.flatMap((d) => d.skipped.map((s) => ({ ...s, day: d.date })));
@@ -47,6 +47,9 @@ export function BalanceCard({ days, onRestore }: { days: PlanDay[]; onRestore: (
           ))}
         </ul>
       )}
+      <button type="button" onClick={onSchedule} className={`mt-4 w-full ${secondary}`}>
+        Schedule tasks
+      </button>
     </section>
   );
 }

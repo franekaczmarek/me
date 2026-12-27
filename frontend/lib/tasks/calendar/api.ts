@@ -1,6 +1,6 @@
 // Backend calls for the calendar: events, side-card summary, work schedule and days off.
 import { api } from "@/lib/api";
-import type { Bill, CalendarEvent, EventInput, EventParseResult, Occurrence, PlanDay, PlanInput, PlanPreview, Suggestion, SuggestResult, Summary, WeekPlan } from "./types";
+import type { Bill, CalendarEvent, EventInput, EventParseResult, Occurrence, PlanDay, PlanInput, PlanPreview, SickProposal, SlotProposal, Suggestion, SuggestResult, Summary, TaskSlot, WeekPlan } from "./types";
 
 export type WorkSchedule = {
   /** ISO weekdays, 1 = Monday … 7 = Sunday. */
@@ -57,6 +57,17 @@ export const calendarApi = {
   changeBlockOn: (id: string, day: string, time: { start_min: number; end_min: number } | null) =>
     api<void>(`/calendar/plan-blocks/${id}/days/${day}`, json("PUT", { time })),
   restoreBlockOn: (id: string, day: string) => api<void>(`/calendar/plan-blocks/${id}/days/${day}`, { method: "DELETE" }),
+
+  /** Hours for tasks that have none, in the plan's chores time; `now` = local "HH:MM". Saves nothing. */
+  taskSlots: (today: string, now: string) => api<SlotProposal>("/calendar/task-slots", json("POST", { today, now })),
+  /** What could give way on sick days, and where their tasks could go. Saves nothing. */
+  sickProposal: (start: string, end: string, today: string, now: string) =>
+    api<SickProposal>("/calendar/sick-days/proposal", json("POST", { start, end, today, now })),
+  applyTaskSlots: (today: string, changes: TaskSlot[]) =>
+    api<{ applied: number }>(
+      "/calendar/task-slots/apply",
+      json("POST", { today, changes: changes.map(({ task_id, to_date, to_time }) => ({ task_id, to_date, to_time })) }),
+    ),
 
   /** Claude reads a note into event drafts for a preview; saves nothing. */
   parse: (text: string, today: string) => api<EventParseResult>("/calendar/parse", json("POST", { text, today })),

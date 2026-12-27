@@ -51,6 +51,7 @@ export function TaskChip({ segment, rowOffset, onToggle, onOpen }: Props) {
         {task.source_mail_id && <span className="mr-0.5">📧</span>}
         {task.source_app === "budget" && <span className="mr-0.5">💸</span>}
         {task.household_id && <span className="mr-0.5" title="Shared with the household">👥</span>}
+        {task.planned_time && <span className="mr-1 font-normal text-[#6e6e73] tabular-nums dark:text-zinc-400">{task.planned_time.slice(0, 5)}</span>}
         {task.title}
       </button>
     </div>

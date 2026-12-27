@@ -14,11 +14,17 @@ const input =
   "rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-stone-400 dark:border-zinc-700 dark:bg-zinc-900";
 
 /** When you work and how much time you want for tasks (used to plan to-dos), plus days off. */
-export function WorkSettings({ onChanged }: { onChanged?: () => void }) {
+type DaysOffProps = {
+  onChanged?: () => void;
+  /** Sick days were added. */
+  onSick?: (start: string, end: string) => void;
+};
+
+export function WorkSettings({ onChanged, onSick }: DaysOffProps) {
   return (
     <div className="flex flex-col gap-4">
       <ScheduleCard />
-      <DaysOffCard onChanged={onChanged} />
+      <DaysOffCard onChanged={onChanged} onSick={onSick} />
     </div>
   );
 }
@@ -169,7 +175,7 @@ function TimeForTasks({ label, minutes, onChange }: { label: string; minutes: nu
   );
 }
 
-function DaysOffCard({ onChanged }: { onChanged?: () => void }) {
+function DaysOffCard({ onChanged, onSick }: DaysOffProps) {
   const [daysOff, setDaysOff] = useState<DayOff[] | null>(null);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -207,6 +213,7 @@ function DaysOffCard({ onChanged }: { onChanged?: () => void }) {
     const last = end || start;
     if (last < start) return setError("The last day can't be before the first one.");
     if (await run(() => calendarApi.addDayOff({ start_date: start, end_date: last, label: label.trim(), kind }))) {
+      if (kind === "sick") onSick?.(start, last);
       setStart("");
       setEnd("");
       setLabel("");

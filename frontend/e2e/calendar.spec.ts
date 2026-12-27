@@ -387,11 +387,34 @@ test("a week plan: described, previewed, saved, changed on one day and followed 
     await expect(gym).toBeHidden();
     await page.getByRole("button", { name: /^Put back Gym/ }).click();
     await expect(gym).toBeVisible();
+
+    // A task gets an hour in the chores block, shown in the calendar and in To-do.
+    const task = `${name} tap`;
+    await api.post("/todo/tasks", { title: task, planned_date: localDay(1), duration_min: 15, priority: "high" });
+    await page.getByRole("button", { name: "Schedule tasks" }).click();
+    const slots = page.getByRole("dialog", { name: "Schedule tasks" });
+    await expect(slots.getByText(task)).toBeVisible();
+    await slots.getByRole("button", { name: "Apply" }).click();
+    await expect(slots).toBeHidden();
+    await expect(page.getByRole("button", { name: new RegExp(`^Task: ${task}, \\d\\d:\\d\\d$`) })).toBeVisible();
+    const planned = async () => (await feed()).tasks.find((t: { title: string }) => t.title === task);
+    expect((await planned()).planned_time).toBeTruthy();
+
+    // Sick: work goes at once, the rest is asked about.
     await page.getByRole("combobox", { name: /^Day off or sick/ }).selectOption("sick");
+    const sick = page.getByRole("dialog", { name: "Sick days" });
+    await expect(sick.getByText(task)).toBeVisible();
+    await sick.getByRole("checkbox", { name: /^Leave out Gym/ }).click();
+    await sick.getByRole("button", { name: "Apply" }).click();
+    await expect(sick).toBeHidden();
     await expect(page.getByRole("button", { name: /^Work, .* in your plan$/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Chores, .* in your plan$/ })).toHaveCount(0);
     await expect(gym).toBeVisible();
+    expect(await planned()).toBeUndefined(); // moved after the sick day
   } finally {
     await api.put(`/calendar/days/${localDay(1)}/off`, { kind: null });
+    const tasks: { id: string; title: string }[] = await (await api.get(`/todo/tasks?start=${localDay()}&end=${localDay(20)}`)).json();
+    for (const t of tasks.filter((t) => t.title.startsWith(name))) await api.delete(`/todo/tasks/${t.id}`);
     for (const p of await mine()) await api.delete(`/calendar/plans/${p.id}`);
   }
 });

@@ -55,11 +55,29 @@ describe("TaskForm", () => {
       title: "Renew passport",
       notes: "",
       planned_date: null,
+      planned_time: null,
       deadline: null,
       duration_min: 60,
       priority: "normal",
       fixed_day: false,
     });
+  });
+
+  it("gives a task an hour", async () => {
+    const { onSave } = renderForm({ defaultDate: "2026-03-04" });
+    await userEvent.type(screen.getByLabelText("Title"), "Call");
+    await userEvent.type(screen.getByLabelText("Time (optional)"), "17:30");
+    await save();
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ planned_date: "2026-03-04", planned_time: "17:30" }));
+  });
+
+  it("takes the hour away in the inbox", async () => {
+    const { onSave } = renderForm({ defaultDate: "2026-03-04" });
+    await userEvent.type(screen.getByLabelText("Title"), "Call");
+    await userEvent.type(screen.getByLabelText("Time (optional)"), "17:30");
+    await userEvent.click(screen.getByLabelText("Keep in the inbox (no day yet)"));
+    await save();
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ planned_date: null, planned_time: null }));
   });
 
   it("plans a task on a day with a deadline, priority and fixed day", async () => {

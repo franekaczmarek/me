@@ -20,13 +20,13 @@ export function withStatus(feed: DaysFeed, id: string, status: Task["status"], c
 }
 
 /**
- * The feed with a task moved to the end of another day (null = the inbox).
+ * The feed with a task moved to the end of another day (null = the inbox); its hour belonged to the old day.
  * Unchanged when the task or the target day isn't shown, so the move can always be undone.
  */
-export function withMove(feed: DaysFeed, id: string, plannedDate: string | null): DaysFeed {
+export function withMove(feed: DaysFeed, id: string, plannedDate: string | null, plannedTime: string | null = null): DaysFeed {
   const task = [...feed.inbox, ...feed.days.flatMap((d) => d.tasks)].find((t) => t.id === id);
   if (!task || (plannedDate !== null && !feed.days.some((d) => d.date === plannedDate))) return feed;
-  const moved = { ...task, planned_date: plannedDate };
+  const moved = { ...task, planned_date: plannedDate, planned_time: plannedTime };
   const without = mapTasks(feed, (tasks) => tasks.filter((t) => t.id !== id));
   return plannedDate === null
     ? { ...without, inbox: [...without.inbox, moved] }

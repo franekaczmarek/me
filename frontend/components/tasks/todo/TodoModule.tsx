@@ -9,6 +9,7 @@ import type { DaysFeed, Task, TaskInput } from "@/lib/tasks/todo/types";
 import { DayCard } from "./DayCard";
 import { DailyCard } from "./DailyCard";
 import { DragProvider, DropZone, INBOX } from "./dnd";
+import { SlotsDialog } from "@/components/tasks/calendar/SlotsDialog";
 import { SuggestDialog } from "@/components/tasks/calendar/SuggestDialog";
 import { PlanDialog } from "./PlanDialog";
 import { QuickAdd } from "./QuickAdd";
@@ -36,6 +37,8 @@ export function TodoModule() {
   // Bumped after every change so the statistics reload too.
   const [version, setVersion] = useState(0);
   const [planning, setPlanning] = useState(false);
+  // Hours for tasks: a plain proposal, or one that clears sick days.
+  const [slots, setSlots] = useState<{ sick?: { start: string; end: string } } | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   const todayRef = useRef<HTMLElement>(null);
   const centred = useRef(false);
@@ -131,7 +134,7 @@ export function TodoModule() {
   const move = (task: Task, plannedDate: string | null) =>
     act(() => todoApi.updateTask(task.id, { planned_date: plannedDate }), {
       apply: (f) => withMove(f, task.id, plannedDate),
-      undo: (f) => withMove(f, task.id, task.planned_date),
+      undo: (f) => withMove(f, task.id, task.planned_date, task.planned_time),
     }, task.id);
   const add = (title: string, plannedDate: string | null) =>
     act(() => todoApi.createTask({ title, planned_date: plannedDate }));
@@ -154,7 +157,7 @@ export function TodoModule() {
               <h1 className={pageTitle}>To-do</h1>
             </div>
             {/* On a phone the title shares its row with "Add task"; the Claude buttons go below. */}
-            <div className="order-last flex w-full gap-2 md:order-none md:w-auto">
+            <div className="order-last flex w-full flex-wrap gap-2 md:order-none md:w-auto">
               <button type="button" onClick={() => setPlanning(true)} className={secondary}>
                 ✨ Plan with Claude
               </button>
@@ -165,6 +168,9 @@ export function TodoModule() {
                 className={secondary}
               >
                 📅 From calendar
+              </button>
+              <button type="button" onClick={() => setSlots({})} title="Finds hours in the chores time of your week plan" className={secondary}>
+                Schedule tasks
               </button>
             </div>
             <button type="button" onClick={() => setPanel({ mode: "new", date: feed.today })} className={primary}>
@@ -189,7 +195,12 @@ export function TodoModule() {
                 onMove={move}
                 onSkip={skip}
                 onAdd={add}
-                onSetDayOff={(date, kind) => act(() => calendarApi.setDayOff(date, kind))}
+                onSetDayOff={(date, kind) =>
+                  act(async () => {
+                    await calendarApi.setDayOff(date, kind);
+                    if (kind === "sick") setSlots({ sick: { start: date, end: date } });
+                  })
+                }
               />
             ))}
           </div>
@@ -254,6 +265,7 @@ export function TodoModule() {
       {suggesting && (
         <SuggestDialog today={feed.today} onClose={() => setSuggesting(false)} onApplied={() => reload().catch(() => {})} />
       )}
+      {slots && <SlotsDialog today={feed.today} sick={slots.sick} onClose={() => setSlots(null)} onApplied={() => reload().catch(() => {})} />}
       {planning && (
         <PlanDialog today={feed.today} onClose={() => setPlanning(false)} onApplied={() => reload().catch(() => {})} />
       )}

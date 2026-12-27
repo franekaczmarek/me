@@ -9,6 +9,8 @@ export type Task = {
   notes: string;
   /** YYYY-MM-DD; null = in the inbox. */
   planned_date: string | null;
+  /** "HH:MM:SS" on that day; empty = any time. */
+  planned_time?: string | null;
   deadline: string | null;
   duration_min: number | null;
   priority: Priority;
@@ -73,7 +75,7 @@ export type TaskInput = Pick<
   Task,
   "title" | "notes" | "planned_date" | "deadline" | "duration_min" | "priority" | "fixed_day"
 > &
-  Partial<Pick<Task, "household_id" | "assignee_id">>;
+  Partial<Pick<Task, "planned_time" | "household_id" | "assignee_id">>;
 
 export type DayStats = { date: string; on_time: number; late: number; missed: number };
 

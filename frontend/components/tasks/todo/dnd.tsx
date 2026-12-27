@@ -3,7 +3,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { Task } from "@/lib/tasks/todo/types";
 
-/** Drop targets carry `data-drop-date`: a YYYY-MM-DD day, or "inbox". */
+/**
+ * Drop targets carry `data-drop-date`: a YYYY-MM-DD day, or "inbox". One that also has `data-drop-hours`
+ * is a column of 24 hours: the place of the drop gives the time.
+ */
 export const INBOX = "inbox";
 const THRESHOLD = 5;
 
@@ -12,6 +15,13 @@ type Ctx = {
   dragging: Task | null;
   over: string | null;
 };
+
+/** The quarter of an hour at a height of a 24-hour column. */
+function hourAt(column: HTMLElement, y: number): string {
+  const { top, height } = column.getBoundingClientRect();
+  const quarter = Math.max(0, Math.min(95, Math.floor(((y - top) / height) * 96)));
+  return `${String(Math.floor(quarter / 4)).padStart(2, "0")}:${String((quarter % 4) * 15).padStart(2, "0")}`;
+}
 
 const DragContext = createContext<Ctx>({ start: () => {}, dragging: null, over: null });
 
@@ -24,7 +34,8 @@ export function useIsOver(target: string) {
 }
 
 type Props = {
-  onDrop: (task: Task, plannedDate: string | null) => void;
+  /** `time` ("HH:MM") only when dropped on hours. */
+  onDrop: (task: Task, plannedDate: string | null, time?: string) => void;
   children: React.ReactNode;
 };
 
@@ -36,7 +47,7 @@ export function DragProvider({ onDrop, children }: Props) {
   const [dragging, setDragging] = useState<Task | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const ghost = useRef<HTMLDivElement>(null);
-  const session = useRef<{ task: Task; x: number; y: number; started: boolean; over: string | null } | null>(null);
+  const session = useRef<{ task: Task; x: number; y: number; started: boolean; over: string | null; time?: string } | null>(null);
   const cleanup = useRef<() => void>(() => {});
   const onDropRef = useRef(onDrop);
 
@@ -65,6 +76,7 @@ export function DragProvider({ onDrop, children }: Props) {
       place(ev.clientX, ev.clientY);
       const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-drop-date]");
       const id = target?.dataset.dropDate ?? null;
+      s.time = target?.dataset.dropHours !== undefined ? hourAt(target, ev.clientY) : undefined;
       if (id !== s.over) {
         s.over = id;
         setOver(id);
@@ -76,7 +88,8 @@ export function DragProvider({ onDrop, children }: Props) {
       cleanup.current();
       if (!s?.started) return;
       const current = s.task.planned_date ?? INBOX;
-      if (s.over && s.over !== current) onDropRef.current(s.task, s.over === INBOX ? null : s.over);
+      if (s.over && s.time) onDropRef.current(s.task, s.over, s.time);
+      else if (s.over && s.over !== current) onDropRef.current(s.task, s.over === INBOX ? null : s.over);
       // The click that ends a drag must not open the task.
       const swallow = (ev: MouseEvent) => {
         ev.stopPropagation();
