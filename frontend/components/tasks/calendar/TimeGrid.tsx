@@ -8,7 +8,7 @@ import {
   billItems,
   type CalendarItem,
   isTimedSingleDay,
-  layoutDay,
+  labelStart, layoutDay,
   MINUTES_PER_DAY,
   minutesOf,
   type Placed,
@@ -316,6 +316,7 @@ export function TimeGrid(props: Props) {
                   <PlanBlock
                     key={b.block_id ?? b.override_id}
                     block={b}
+                    labelAt={labelStart(b.start_min, b.end_min, placed, LABEL_PX / PX)}
                     onOpen={() => onOpenBlock?.(day, b)}
                     onCheck={onCheckBlock && TICKED.includes(b.kind) ? () => onCheckBlock(day, b) : undefined}
                     onPress={(e, kind, el) =>
@@ -376,8 +377,13 @@ function AllDayCell({ day, onClick }: { day: string; onClick: () => void }) {
   );
 }
 
+/** Height of the row with a block's name and tick. */
+const LABEL_PX = 16;
+
 type PlanBlockProps = {
   block: DayBlock;
+  /** Where its name goes (minutes from midnight), so that events and tasks on it don't cover it. */
+  labelAt: number;
   onOpen: () => void;
   onCheck?: () => void;
   onPress: (e: React.PointerEvent, kind: "move" | "resize", el: HTMLElement) => void;
@@ -387,7 +393,7 @@ type PlanBlockProps = {
  * A block of the week plan: pale, behind the events. Only its name and bottom edge can be grabbed,
  * so pressing anywhere else on it still creates an event.
  */
-function PlanBlock({ block: b, onOpen, onCheck, onPress }: PlanBlockProps) {
+function PlanBlock({ block: b, labelAt, onOpen, onCheck, onPress }: PlanBlockProps) {
   const { color, label } = KINDS[b.kind];
   const height = (b.end_min - b.start_min) * PX - 1;
   // Sleep over midnight is two blocks: it is changed in the plan, not dragged.
@@ -397,14 +403,14 @@ function PlanBlock({ block: b, onOpen, onCheck, onPress }: PlanBlockProps) {
     e.preventDefault();
     onPress(e, kind, (e.currentTarget as HTMLElement).closest<HTMLElement>("[data-plan-block]")!);
   };
-  const row = Math.min(height, 16);
+  const row = Math.min(height, LABEL_PX);
   return (
     <div
       data-plan-block={b.kind}
       className="@container pointer-events-none absolute inset-x-0.5 overflow-hidden rounded-md border-l-2"
       style={{ top: b.start_min * PX, height, background: withAlpha(color, 0.11), borderColor: withAlpha(color, 0.7), willChange: "transform" }}
     >
-      <div className="flex items-center" style={{ height: row }}>
+      <div className="flex items-center" style={{ height: row, marginTop: (labelAt - b.start_min) * PX }}>
         {onCheck && (
           <button
             type="button"

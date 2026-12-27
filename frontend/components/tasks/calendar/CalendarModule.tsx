@@ -647,7 +647,11 @@ export function CalendarModule() {
                 key={`${panel.day}-${panel.blockId}-${shownBlock.start_min}-${shownBlock.end_min}`}
                 day={panel.day}
                 block={shownBlock}
-                onDay={(times: BlockTimes | null) => changeBlock(() => changeOn(panel.day, shownBlock, times))}
+                onDay={async (times: BlockTimes | null) => {
+                  await changeBlock(() => changeOn(panel.day, shownBlock, times));
+                  // Left out: put back later, it shouldn't open its panel again.
+                  if (!times) setPanel(null);
+                }}
                 onCheck={() => checkBlock(panel.day, shownBlock)}
                 onImportance={(importance) => changeBlock(() => calendarApi.setImportance(panel.blockId, importance))}
                 onEveryWeek={(times) =>

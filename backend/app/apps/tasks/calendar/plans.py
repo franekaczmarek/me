@@ -1,8 +1,9 @@
 """Week plan API: the form → a laid-out week (preview, save), blocks of real days with the time left, and
 changes of a block on one day or every week. A plan is private and separate from events and tasks."""
 
+import json
 from dataclasses import replace
-from datetime import date, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
@@ -32,6 +33,8 @@ PLANS = "calendar_plans"
 BLOCKS = "calendar_plan_blocks"
 OVERRIDES = "calendar_plan_overrides"
 CHECKS = "calendar_plan_checks"
+#: What the plan moved on its own (see `replanning.py`).
+CHANGES = "calendar_plan_changes"
 PLAN_COLUMNS = "id,name,starts_on,ends_on,form"
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -349,7 +352,17 @@ def replace_plan(plan_id: UUID, body: PlanSave, db: SupabaseDep) -> PlanOut:
 
 @router.delete("/plans/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_plan(plan_id: UUID, db: SupabaseDep) -> Response:
+    """Deletes the plan with its days, and dismisses what it moved on its own: there is nothing left to undo."""
+    blocks, changes = parallel(
+        lambda: db.rest("GET", BLOCKS, params={"plan_id": f"eq.{plan_id}", "select": "id"}),
+        lambda: db.rest("GET", CHANGES, params={"seen_at": "is.null", "undone_at": "is.null", "select": "id,ops"}),
+    )
     one_or_404(db.rest("DELETE", PLANS, params={"id": f"eq.{plan_id}", "select": "id"}), "Plan")
+    gone = {str(plan_id), *(b["id"] for b in blocks)}
+    old = [c["id"] for c in changes if any(id_ in json.dumps(c["ops"]) for id_ in gone)]
+    if old:
+        seen = {"seen_at": datetime.now(UTC).isoformat()}
+        db.rest("PATCH", CHANGES, params={"id": f"in.({','.join(old)})"}, json=seen, prefer="return=minimal")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

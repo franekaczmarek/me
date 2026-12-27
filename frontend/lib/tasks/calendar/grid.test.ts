@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, hiddenPerDay, isoWeekday, layoutDay, minutesOf, monthGrid, onDay, snap, startOfWeek, timeOf, weekSegments } from "./grid";
+import { addMonths, hiddenPerDay, isoWeekday, labelStart, layoutDay, minutesOf, monthGrid, onDay, snap, startOfWeek, timeOf, weekSegments } from "./grid";
 import type { Occurrence } from "./types";
 
 function occ(title: string, start: string, end = start, time: string | null = null): Occurrence {
@@ -117,5 +117,20 @@ describe("time grid", () => {
       ["Second", 1, 2],
       ["Later", 0, 1],
     ]);
+  });
+});
+
+describe("labelStart", () => {
+  const at = (...items: [number, number][]) => labelStart(600, 720, items.map(([start, end]) => ({ start, end })), 20);
+  it("keeps the name at the top of a block that is free there", () => {
+    expect(at()).toBe(600);
+    expect(at([620, 700], [500, 600], [720, 800])).toBe(600);
+  });
+  it("goes below what covers the top, past gaps that are too small", () => {
+    expect(at([590, 630])).toBe(630);
+    expect(at([640, 680], [600, 630])).toBe(680);
+  });
+  it("stays at the top when there is no room", () => {
+    expect(at([590, 710])).toBe(600);
   });
 });

@@ -511,6 +511,7 @@ describe("CalendarModule", () => {
       expect(calendarApi.moveBlock).toHaveBeenCalledWith("b1", "2026-10-11", { start_min: 1080, end_min: 1170 });
       await userEvent.click(within(panel).getByRole("button", { name: "Leave out this day" }));
       expect(calendarApi.changeBlockOn).toHaveBeenLastCalledWith("b1", "2026-10-11", null);
+      await waitFor(() => expect(panel).not.toBeInTheDocument()); // and it stays closed when the block is put back
     });
 
     it("ticks a block off and checks the plan again", async () => {

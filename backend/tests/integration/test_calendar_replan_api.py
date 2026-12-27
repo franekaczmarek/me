@@ -17,6 +17,13 @@ FORM = {
 }
 
 
+@pytest.fixture(autouse=True)
+def fresh(supa: Supa) -> None:
+    """E2E tests leave a ranking and a log behind, which the first test here would see."""
+    for table in ("calendar_plan_changes", "calendar_priorities"):
+        supa.rest("DELETE", table, params={"user_id": f"eq.{supa.user_id}"}).raise_for_status()
+
+
 def run(api: TestClient, when: str = MON, now: str = "08:00") -> dict:
     response = api.post("/calendar/replan", json={"today": when, "now": now})
     assert response.status_code == 200, response.text
@@ -136,3 +143,14 @@ def test_nobody_else_can_see_or_undo(api: TestClient, api2: TestClient, supa2: S
     for table in ("calendar_plan_changes", "calendar_plan_checks", "calendar_priorities"):
         rows = supa2.rest("GET", table, params={"select": "user_id"}).json()
         assert all(r["user_id"] == supa2.user_id for r in rows)
+
+
+def test_deleting_a_plan_dismisses_what_it_moved(api: TestClient) -> None:
+    plan = save(api, form=FORM)
+    run(api)
+    assert run(api, now="19:31")["groups"]
+    other = save(api, name="Later", starts_on="2027-03-01", ends_on=None)
+    assert api.delete(f"/calendar/plans/{other['id']}").status_code == 204
+    assert run(api, now="19:32")["groups"]
+    assert api.delete(f"/calendar/plans/{plan['id']}").status_code == 204
+    assert run(api, now="19:33")["groups"] == []

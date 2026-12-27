@@ -425,6 +425,7 @@ test("an event pushes study later on its own, undo puts it back, and it can be t
   await logIn(page);
   const api = await apiClient(page, request);
   const name = `e2e-${Date.now()} replan`;
+  await api.post("/calendar/replan/seen", {});
   const mine = async () => (await (await api.get("/calendar/plans")).json()).filter((p: { name: string }) => p.name.startsWith("e2e-"));
   for (const p of await mine()) await api.delete(`/calendar/plans/${p.id}`);
   const days = [1, 2, 3, 4, 5, 6, 7];

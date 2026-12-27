@@ -13,7 +13,7 @@ from pydantic import AfterValidator, BaseModel
 
 from app.apps.tasks.calendar.absences import load_days_off
 from app.apps.tasks.calendar.events import busy_intervals
-from app.apps.tasks.calendar.plans import load_plans
+from app.apps.tasks.calendar.plans import CHANGES, load_plans
 from app.apps.tasks.calendar.replan import DAYS, DEFAULT_RANKING, Change, Past, Result, Situation, replan
 from app.apps.tasks.calendar.router import load_occurrences
 from app.apps.tasks.todo.schemas import TASK_COLUMNS, Task, counts_for
@@ -22,7 +22,6 @@ from app.core.supabase import Supabase, SupabaseDep, parallel
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 
 PRIORITIES = "calendar_priorities"
-CHANGES = "calendar_plan_changes"
 #: Changes not dismissed stay in sight this long after the day they concern.
 SHOWN_DAYS = 7
 

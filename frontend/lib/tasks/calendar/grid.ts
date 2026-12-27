@@ -247,3 +247,10 @@ export type CalendarItem = Occurrence | TaskItem | BillItem;
 export const isBill = (item: CalendarItem): item is BillItem => (item as BillItem).kind === "bill";
 
 export const isTask = (item: CalendarItem): item is TaskItem => (item as TaskItem).kind === "task";
+
+/** The first minute of a block with `need` minutes free of `items`; the block's start when they cover it all. */
+export function labelStart(start: number, end: number, items: { start: number; end: number }[], need: number): number {
+  let at = start;
+  for (const i of [...items].sort((a, b) => a.start - b.start)) if (i.end > at && i.start < at + need) at = i.end;
+  return at + need <= end ? at : start;
+}
