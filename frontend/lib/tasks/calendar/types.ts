@@ -91,3 +91,42 @@ export type Bill = {
   ledger_name: string;
   shared: boolean;
 };
+
+// --- week plan -----------------------------------------------------------------------
+
+export type BlockKind = "sleep" | "work" | "prep" | "commute" | "meal" | "study" | "reading" | "activity" | "chores" | "leisure" | "other";
+
+export type PlanWork = { days: number[]; start: string; end: string; prep_min: number; commute_min: number };
+/** A meal or an activity; `start` null = wherever it fits. */
+export type PlanItem = { title: string; kind: BlockKind; minutes: number; days: number[]; start: string | null };
+/** Answers of the plan form ("HH:MM" or "HH:MM:SS" times, ISO weekdays). */
+export type PlanForm = { sleep_start: string; sleep_end: string; work: PlanWork[]; items: PlanItem[]; buffer_min: number };
+
+export type PlanInput = { name: string; starts_on: string; ends_on: string | null; form: PlanForm };
+export type WeekPlan = PlanInput & { id: string };
+
+export type Balance = {
+  /** Planned minutes per kind. */
+  minutes: Partial<Record<BlockKind, number>>;
+  event_min: number;
+  break_min: number;
+  free_min: number;
+  /** Free time, [from, to] in minutes from midnight. */
+  gaps: [number, number][];
+};
+
+export type PlanSlot = { weekday: number; key: string; kind: BlockKind; title: string; start_min: number; end_min: number; fixed: boolean };
+
+export type PlanPreview = {
+  blocks: PlanSlot[];
+  conflicts: { weekday: number; title: string; kind: BlockKind; minutes: number; reason: string }[];
+  days: (Balance & { weekday: number })[];
+  /** The plan that would end the day before this one starts. */
+  shortens: WeekPlan | null;
+  /** A plan starting later that is in the way. */
+  blocked_by: WeekPlan | null;
+};
+
+/** A block of the week plan on one day; `override_id` = that day differs from the usual week. */
+export type DayBlock = { block_id: string | null; override_id: string | null; kind: BlockKind; title: string; start_min: number; end_min: number };
+export type PlanDay = Balance & { date: string; plan_id: string; blocks: DayBlock[]; skipped: { block_id: string; title: string }[] };

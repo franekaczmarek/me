@@ -355,3 +355,43 @@ test("a bill shows on its due date, is paid there, and To-do and Budget follow",
     await api.delete(`/budget/accounts/${account.id}`);
   }
 });
+
+test("a week plan: described, previewed, saved, changed on one day and followed by To-do", async ({ page, request }) => {
+  await logIn(page);
+  const api = await apiClient(page, request);
+  const name = `e2e-${Date.now()} week`;
+  const feed = async () => (await (await api.get(`/todo/days?today=${localDay()}`)).json()).days[1];
+  const mine = async () => (await (await api.get("/calendar/plans")).json()).filter((p: { name: string }) => p.name.startsWith("e2e-"));
+  for (const p of await mine()) await api.delete(`/calendar/plans/${p.id}`); // left by an interrupted run
+
+  try {
+    await page.goto("/tasks/calendar");
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    await page.getByRole("button", { name: "Next day" }).click();
+    await page.getByRole("button", { name: "Week plan" }).click();
+    const dialog = page.getByRole("dialog", { name: "Week plan" });
+    await dialog.getByLabel("Plan name").fill(name);
+    await dialog.getByRole("group", { name: "Chores" }).getByLabel("For (minutes)").fill("45");
+    await dialog.getByRole("button", { name: "+ Activity" }).click();
+    await dialog.getByRole("group", { name: "Activity 5" }).getByLabel("Title").fill("Gym");
+    await dialog.getByRole("button", { name: "Show my week" }).click();
+    await expect(dialog.getByRole("heading", { name: /^Your week: .* free$/ })).toBeVisible();
+    await dialog.getByRole("button", { name: "Save plan" }).click();
+    await expect(dialog).toBeHidden();
+
+    // To-do takes its time from the chores blocks.
+    expect((await feed()).capacity_min).toBe(45);
+    const gym = page.getByRole("button", { name: /^Gym, .* in your plan$/ });
+    await gym.click();
+    await page.getByRole("complementary", { name: "Plan block" }).getByRole("button", { name: "Leave out this day" }).click();
+    await expect(gym).toBeHidden();
+    await page.getByRole("button", { name: /^Put back Gym/ }).click();
+    await expect(gym).toBeVisible();
+    await page.getByRole("combobox", { name: /^Day off or sick/ }).selectOption("sick");
+    await expect(page.getByRole("button", { name: /^Work, .* in your plan$/ })).toHaveCount(0);
+    await expect(gym).toBeVisible();
+  } finally {
+    await api.put(`/calendar/days/${localDay(1)}/off`, { kind: null });
+    for (const p of await mine()) await api.delete(`/calendar/plans/${p.id}`);
+  }
+});

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Bill, CalendarEvent, Occurrence, Summary } from "@/lib/tasks/calendar/types";
+import type { Bill, CalendarEvent, PlanDay, Occurrence, Summary } from "@/lib/tasks/calendar/types";
 import type { Task } from "@/lib/tasks/todo/types";
 import { CalendarModule } from "./CalendarModule";
 
@@ -14,6 +14,10 @@ const calendarApi = vi.hoisted(() => ({
   setDayOff: vi.fn(),
   bills: vi.fn(),
   payBill: vi.fn(),
+  planDays: vi.fn(),
+  changeBlockOn: vi.fn(),
+  moveBlock: vi.fn(),
+  restoreBlockOn: vi.fn(),
   occurrences: vi.fn(),
   event: vi.fn(),
   createEvent: vi.fn(),
@@ -97,6 +101,7 @@ beforeEach(() => {
   calendarApi.daysOff.mockResolvedValue([{ id: "d1", start_date: "2026-10-30", end_date: "2026-10-30", label: "Holiday", kind: "day_off" }]);
   calendarApi.summary.mockResolvedValue(summary);
   calendarApi.bills.mockResolvedValue([]);
+  calendarApi.planDays.mockResolvedValue([]);
   calendarApi.event.mockImplementation(async (id: string) => (id === "e1" ? birthday : doctor));
   calendarApi.createEvent.mockResolvedValue(doctor);
   calendarApi.saveEvent.mockResolvedValue(doctor);
@@ -412,5 +417,60 @@ describe("CalendarModule", () => {
     render(<CalendarModule />);
     await userEvent.selectOptions(await screen.findByRole("combobox", { name: /Day off or sick/ }), "Sick leave");
     expect(calendarApi.setDayOff).toHaveBeenCalledWith("2026-10-11", "sick");
+  });
+
+  describe("with a week plan", () => {
+    const study = { block_id: "b1", override_id: null, kind: "study" as const, title: "Study", start_min: 1080, end_min: 1140 };
+    const planDay: PlanDay = {
+      date: "2026-10-11", plan_id: "p", blocks: [study], skipped: [{ block_id: "b2", title: "Gym" }],
+      minutes: { study: 60 }, event_min: 0, break_min: 10, free_min: 125, gaps: [[1140, 1265]],
+    };
+    const block = () => screen.findByRole("button", { name: "Study, 18:00 – 19:00, Study in your plan" });
+
+    beforeEach(() => {
+      localStorage.setItem("me.calendar.view", "day");
+      calendarApi.planDays.mockResolvedValue([planDay]);
+      for (const call of [calendarApi.changeBlockOn, calendarApi.moveBlock, calendarApi.restoreBlockOn]) call.mockReset().mockResolvedValue(undefined);
+    });
+
+    it("shows the blocks and the time left, and hides them on request", async () => {
+      render(<CalendarModule />);
+      await block();
+      const balance = screen.getByRole("region", { name: "Time balance" });
+      expect(within(balance).getByRole("heading", { name: "2h 5m free this day" })).toBeInTheDocument();
+      expect(within(balance).getByText("19:00 – 21:05")).toBeInTheDocument();
+      await userEvent.click(within(balance).getByRole("button", { name: /Put back Gym/ }));
+      expect(calendarApi.restoreBlockOn).toHaveBeenCalledWith("b2", "2026-10-11");
+      await userEvent.click(screen.getByRole("button", { name: "Hide plan" }));
+      expect(screen.queryByRole("button", { name: /in your plan/ })).not.toBeInTheDocument();
+      expect(localStorage.getItem("me.calendar.plan")).toBe("hidden");
+      localStorage.removeItem("me.calendar.plan");
+    });
+
+    it("changes a block on one day, every week, or leaves it out", async () => {
+      render(<CalendarModule />);
+      await userEvent.click(await block());
+      const panel = screen.getByRole("complementary", { name: "Plan block" });
+      const end = within(panel).getByLabelText("Ends at");
+      await userEvent.clear(end);
+      await userEvent.type(end, "17:00");
+      await userEvent.click(within(panel).getByRole("button", { name: "Only this day" }));
+      expect(within(panel).getByText("It must end after it starts.")).toBeInTheDocument();
+      await userEvent.clear(end);
+      await userEvent.type(end, "19:30");
+      await userEvent.click(within(panel).getByRole("button", { name: "Only this day" }));
+      expect(calendarApi.changeBlockOn).toHaveBeenLastCalledWith("b1", "2026-10-11", { start_min: 1080, end_min: 1170 });
+      await userEvent.click(within(panel).getByRole("button", { name: "Every Sunday" }));
+      expect(calendarApi.moveBlock).toHaveBeenCalledWith("b1", { start_min: 1080, end_min: 1170 });
+      await userEvent.click(within(panel).getByRole("button", { name: "Leave out this day" }));
+      expect(calendarApi.changeBlockOn).toHaveBeenLastCalledWith("b1", "2026-10-11", null);
+    });
+
+    it("keeps the calendar when the plan can't be loaded", async () => {
+      calendarApi.planDays.mockRejectedValueOnce(new Error("down"));
+      render(<CalendarModule />);
+      expect(await screen.findByText("Could not load your week plan: down")).toBeInTheDocument();
+      expect(screen.getByRole("grid", { name: "Day" })).toBeInTheDocument();
+    });
   });
 });

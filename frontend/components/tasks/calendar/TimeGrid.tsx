@@ -18,7 +18,8 @@ import {
   timeOf,
   weekSegments,
 } from "@/lib/tasks/calendar/grid";
-import type { Bill, Occurrence } from "@/lib/tasks/calendar/types";
+import { clock, KINDS } from "@/lib/tasks/calendar/plan";
+import type { Bill, DayBlock, Occurrence, PlanDay } from "@/lib/tasks/calendar/types";
 import { darken, lighten, withAlpha } from "@/lib/colors";
 import type { Task } from "@/lib/tasks/todo/types";
 import { useIsOver } from "@/components/tasks/todo/dnd";
@@ -43,6 +44,11 @@ type Props = {
   tasks: Task[];
   bills: Bill[];
   daysOff: DayOff[];
+  /** Days of the week plan to draw behind the events. */
+  planDays?: PlanDay[];
+  onOpenBlock?: (day: string, block: DayBlock) => void;
+  /** A block of the plan was dragged (it stays on its day). */
+  onMoveBlock?: (day: string, block: DayBlock, times: { start: number; end: number }) => void;
   /** Work hours, minutes from midnight: shaded outside, scrolled to on open. */
   workStart: number;
   workEnd: number;
@@ -65,7 +71,11 @@ type Session = {
   lastY: number;
   moved: boolean;
   dayIndex: number;
-  placed?: Placed;
+  /** What is dragged: its times, the grid it snaps to, whether it can change its day. */
+  from?: { start: number; end: number };
+  step?: number;
+  stays?: boolean;
+  onDrop?: (change: TimeChange) => void;
   el?: HTMLElement;
   result?: TimeChange;
   frame: number;
@@ -77,7 +87,7 @@ const nowMinutes = () => {
 };
 
 export function TimeGrid(props: Props) {
-  const { days, today, occurrences, tasks, bills, daysOff, workStart, workEnd, onCreate, onOpen, onMove, onToggleTask, onOpenTask, onOpenBill, onShowDay, onSetDayOff } = props;
+  const { days, today, occurrences, tasks, bills, daysOff, workStart, workEnd, onCreate, onOpen, onMove, onToggleTask, onOpenTask, onOpenBill, onShowDay, onSetDayOff, planDays, onOpenBlock, onMoveBlock } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const columns = useRef<(HTMLDivElement | null)[]>([]);
   const ghost = useRef<HTMLDivElement>(null);
@@ -132,22 +142,23 @@ export function TimeGrid(props: Props) {
       g.textContent = `${timeOf(start)} – ${timeOf(end)}`;
       return;
     }
-    const p = s.placed!;
-    const realEnd = minutesOf(p.occurrence.end_time!);
+    const p = s.from!;
+    const step = s.step ?? SNAP;
+    const realEnd = p.end;
     const length = realEnd - p.start;
     const dy = (s.lastY - s.y) / PX;
     let start = p.start;
     let end = realEnd;
     let dayIndex = s.dayIndex;
     if (s.kind === "move") {
-      start = Math.max(0, Math.min(MINUTES_PER_DAY - length, snap(p.start + dy)));
+      start = Math.max(0, Math.min(MINUTES_PER_DAY - length, snap(p.start + dy, step)));
       end = start + length;
-      dayIndex = dayAt(s.lastX);
+      dayIndex = s.stays ? s.dayIndex : dayAt(s.lastX);
       const dx = columns.current[dayIndex]!.offsetLeft - columns.current[s.dayIndex]!.offsetLeft;
       s.el!.style.transform = `translate3d(${dx}px, ${(start - p.start) * PX}px, 0)`;
     } else {
-      end = Math.max(start + SNAP, Math.min(MINUTES_PER_DAY, snap(realEnd + dy)));
-      s.el!.style.height = `${Math.max(end - start, 20) * PX - 2}px`;
+      end = Math.max(start + step, Math.min(MINUTES_PER_DAY, snap(realEnd + dy, step)));
+      s.el!.style.height = `${Math.max(end - start, s.stays ? step : 20) * PX - 2}px`;
     }
     s.result = { date: days[dayIndex], start, end };
     const label = s.el!.querySelector<HTMLElement>("[data-time]");
@@ -158,6 +169,8 @@ export function TimeGrid(props: Props) {
     if (e.button !== 0) return;
     const state: Session = { ...s, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false, frame: 0 };
     session.current = state;
+    // Put back when the drag ends: React only writes a height that changed.
+    const height = state.el?.style.height ?? "";
 
     const move = (ev: PointerEvent) => {
       state.lastX = ev.clientX;
@@ -179,7 +192,7 @@ export function TimeGrid(props: Props) {
         return;
       }
       if (!state.moved || !state.result) return; // a plain click opens the event
-      const p = state.placed!;
+      const p = state.from!;
       const r = state.result;
       // The click that ends a drag must not open the event.
       const swallow = (click: MouseEvent) => {
@@ -188,9 +201,7 @@ export function TimeGrid(props: Props) {
       };
       window.addEventListener("click", swallow, { capture: true, once: true });
       setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
-      if (r.date !== p.occurrence.start_date || r.start !== p.start || r.end !== minutesOf(p.occurrence.end_time!)) {
-        onMove(p.occurrence, r);
-      }
+      if (r.date !== days[state.dayIndex] || r.start !== p.start || r.end !== p.end) state.onDrop?.(r);
     };
 
     window.addEventListener("pointermove", move);
@@ -203,7 +214,7 @@ export function TimeGrid(props: Props) {
       if (ghost.current) ghost.current.style.display = "none";
       if (state.el) {
         state.el.style.transform = "";
-        state.el.style.height = "";
+        state.el.style.height = height;
       }
       session.current = null;
       cleanup.current = () => {};
@@ -273,6 +284,7 @@ export function TimeGrid(props: Props) {
           {days.map((day, dayIndex) => {
             const placed = layoutDay(occurrences.filter((o) => o.start_date === day));
             const off = dayOff(day);
+            const plan = planDays?.find((d) => d.date === day);
             return (
               <div
                 key={day}
@@ -292,8 +304,18 @@ export function TimeGrid(props: Props) {
               >
                 <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 bg-stone-500/[0.035] dark:bg-black/20" style={{ height: workStart * PX }} />
                 <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 bg-stone-500/[0.035] dark:bg-black/20" style={{ top: workEnd * PX }} />
+                {plan?.blocks.map((b) => (
+                  <PlanBlock
+                    key={b.block_id ?? b.override_id}
+                    block={b}
+                    onOpen={() => onOpenBlock?.(day, b)}
+                    onPress={(e, kind, el) =>
+                      begin(e, { kind, dayIndex, el, from: { start: b.start_min, end: b.end_min }, step: 5, stays: true, onDrop: (r) => onMoveBlock?.(day, b, r) })
+                    }
+                  />
+                ))}
                 {placed.map((p) => (
-                  <TimedEvent key={`${p.occurrence.id}-${p.occurrence.occurrence_date}`} placed={p} onOpen={onOpen} onPress={(e, kind, el) => begin(e, { kind, dayIndex, placed: p, el })} />
+                  <TimedEvent key={`${p.occurrence.id}-${p.occurrence.occurrence_date}`} placed={p} onOpen={onOpen} onPress={(e, kind, el) => begin(e, { kind, dayIndex, el, from: { start: p.start, end: minutesOf(p.occurrence.end_time!) }, onDrop: (r) => onMove(p.occurrence, r) })} />
                 ))}
                 {day === today && (
                   <div aria-label="Now" className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-[#ff6b57]" style={{ top: now * PX }}>
@@ -328,6 +350,51 @@ function AllDayCell({ day, onClick }: { day: string; onClick: () => void }) {
         isOver ? "!bg-[#fff1ec] ring-2 ring-[#ffa36c] ring-inset dark:!bg-[#2d211b]" : ""
       }`}
     />
+  );
+}
+
+type PlanBlockProps = {
+  block: DayBlock;
+  onOpen: () => void;
+  onPress: (e: React.PointerEvent, kind: "move" | "resize", el: HTMLElement) => void;
+};
+
+/**
+ * A block of the week plan: pale, behind the events. Only its name and bottom edge can be grabbed,
+ * so pressing anywhere else on it still creates an event.
+ */
+function PlanBlock({ block: b, onOpen, onPress }: PlanBlockProps) {
+  const { color, label } = KINDS[b.kind];
+  const height = (b.end_min - b.start_min) * PX - 1;
+  // Sleep over midnight is two blocks: it is changed in the plan, not dragged.
+  const draggable = b.kind !== "sleep" && b.block_id !== null;
+  const press = (kind: "move" | "resize") => (e: React.PointerEvent) => {
+    if (e.pointerType === "touch" || !draggable) return;
+    e.preventDefault();
+    onPress(e, kind, (e.currentTarget as HTMLElement).parentElement!);
+  };
+  return (
+    <div
+      data-plan-block={b.kind}
+      className="@container pointer-events-none absolute inset-x-0.5 overflow-hidden rounded-md border-l-2"
+      style={{ top: b.start_min * PX, height, background: withAlpha(color, 0.11), borderColor: withAlpha(color, 0.7), willChange: "transform" }}
+    >
+      <button
+        type="button"
+        aria-label={`${b.title}, ${clock(b.start_min)} – ${clock(b.end_min)}, ${label} in your plan`}
+        onClick={onOpen}
+        onPointerDown={press("move")}
+        style={{ height: Math.min(height, 16), "--label": darken(color, 0.55), "--label-dark": lighten(color, 0.35) } as React.CSSProperties}
+        className={`pointer-events-auto flex max-w-full items-center gap-1 rounded px-1 text-left text-[10px] leading-none font-medium text-(--label) select-none hover:underline dark:text-(--label-dark) ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+      >
+        <span className="truncate">{b.title}</span>
+        <span data-time className="hidden shrink-0 opacity-75 @[6.5rem]:inline">
+          {clock(b.start_min)}
+        </span>
+        {b.override_id && <span aria-hidden>•</span>}
+      </button>
+      {draggable && height > 24 && <span aria-hidden data-resize onPointerDown={press("resize")} className="pointer-events-auto absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize" />}
+    </div>
   );
 }
 

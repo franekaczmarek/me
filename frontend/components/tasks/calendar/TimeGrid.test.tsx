@@ -60,8 +60,12 @@ const wine = {
   created_at: "",
 };
 
+const study = { block_id: "b1", override_id: null, kind: "study" as const, title: "Study", start_min: 1080, end_min: 1140 };
+const sleep = { block_id: "b2", override_id: null, kind: "sleep" as const, title: "Sleep", start_min: 0, end_min: 420 };
+const PLAN = [{ date: "2026-10-13", plan_id: "p", blocks: [sleep, study], skipped: [], minutes: {}, event_min: 0, break_min: 0, free_min: 0, gaps: [] }];
+
 function setup(occurrences = [doctor, trip]) {
-  const props = { onCreate: vi.fn(), onOpen: vi.fn(), onMove: vi.fn(), onShowDay: vi.fn(), onToggleTask: vi.fn(), onOpenTask: vi.fn(), onSetDayOff: vi.fn(), onOpenBill: vi.fn() };
+  const props = { onCreate: vi.fn(), onOpen: vi.fn(), onMove: vi.fn(), onShowDay: vi.fn(), onToggleTask: vi.fn(), onOpenTask: vi.fn(), onSetDayOff: vi.fn(), onOpenBill: vi.fn(), onOpenBlock: vi.fn(), onMoveBlock: vi.fn() };
   render(
     <DragProvider onDrop={vi.fn()}>
     <TimeGrid
@@ -70,6 +74,7 @@ function setup(occurrences = [doctor, trip]) {
       occurrences={occurrences}
       tasks={[wine]}
       bills={[]}
+      planDays={PLAN}
       daysOff={[{ id: "d1", start_date: "2026-10-17", end_date: "2026-10-17", label: "Holiday", kind: "day_off" }]}
       workStart={540}
       workEnd={1020}
@@ -171,5 +176,28 @@ describe("TimeGrid", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Day off or sick on Wednesday 14 October" }), { target: { value: "sick" } });
     expect(onSetDayOff).toHaveBeenCalledWith("2026-10-14", "sick");
     expect(screen.getByRole("combobox", { name: "Day off or sick on Saturday 17 October" })).toHaveValue("day_off");
+  });
+
+  it("moves and resizes a block of the plan within its day, in 5-minute steps", () => {
+    const props = setup();
+    const block = screen.getByRole("button", { name: /^Study, 18:00/ });
+    drag(block, { x: 150, y: at(1085) }, { x: 450, y: at(1085 + 21) });
+    expect(props.onMoveBlock).toHaveBeenLastCalledWith("2026-10-13", study, { date: "2026-10-13", start: 1100, end: 1160 });
+    drag(block.parentElement!.querySelector("[data-resize]")!, { x: 150, y: at(1140) }, { x: 150, y: at(1140 - 29) });
+    expect(props.onMoveBlock).toHaveBeenLastCalledWith("2026-10-13", study, { date: "2026-10-13", start: 1080, end: 1110 });
+    expect(block.parentElement!.style.height).toBe(`${HOUR_PX - 1}px`);
+  });
+
+  it("opens a block of the plan, and still creates events on top of it", async () => {
+    const props = setup();
+    await userEvent.click(screen.getByRole("button", { name: /^Study, 18:00/ }));
+    expect(props.onOpenBlock).toHaveBeenCalledWith("2026-10-13", study);
+    expect(document.querySelector('[data-plan-block="study"]')).toHaveClass("pointer-events-none");
+  });
+
+  it("doesn't drag sleep, which is two blocks of the plan", () => {
+    const props = setup();
+    drag(screen.getByRole("button", { name: /^Sleep/ }), { x: 150, y: at(5) }, { x: 150, y: at(65) });
+    expect(props.onMoveBlock).not.toHaveBeenCalled();
   });
 });

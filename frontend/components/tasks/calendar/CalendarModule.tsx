@@ -9,7 +9,7 @@ import { dayOffOn } from "@/lib/tasks/calendar/daysOff";
 import { toInput } from "@/lib/tasks/calendar/events";
 import { billAmount, formatTime, fullDay, longDay, monthTitle, weekTitle } from "@/lib/tasks/calendar/format";
 import { addMonths, minutesOf, monthGrid, onDay, startOfMonth, startOfWeek, timeOf, withoutReminders } from "@/lib/tasks/calendar/grid";
-import type { Bill, CalendarEvent, EventInput, Occurrence, Summary } from "@/lib/tasks/calendar/types";
+import type { Bill, CalendarEvent, DayBlock, EventInput, Occurrence, PlanDay, Summary } from "@/lib/tasks/calendar/types";
 import { localToday, todoApi } from "@/lib/tasks/todo/api";
 import { completionTime } from "@/lib/tasks/todo/feed";
 import { addDays, daysBetween } from "@/lib/tasks/todo/format";
@@ -17,10 +17,13 @@ import type { Task, TaskInput } from "@/lib/tasks/todo/types";
 import { DragProvider } from "@/components/tasks/todo/dnd";
 import { TaskForm } from "@/components/tasks/todo/TaskForm";
 import { TaskRow } from "@/components/tasks/todo/TaskRow";
+import { BalanceCard } from "./BalanceCard";
 import { BillPanel } from "./BillPanel";
+import { BlockPanel, type BlockTimes } from "./BlockPanel";
 import { DayOffMenu } from "./DayOffMenu";
 import { type EventDefaults, EventForm } from "./EventForm";
 import { MonthView } from "./MonthView";
+import { PlanDialog } from "./PlanDialog";
 import { SummaryCard, UpcomingCard } from "./SideCards";
 import { SmartEventAdd } from "./SmartEventAdd";
 import { SuggestDialog } from "./SuggestDialog";
@@ -35,6 +38,7 @@ const VIEWS: { value: View; label: string }[] = [
   { value: "day", label: "Day" },
 ];
 const VIEW_KEY = "me.calendar.view";
+const PLAN_KEY = "me.calendar.plan";
 /** Used until the work schedule loads (or if it can't). */
 const DEFAULT_HOURS = { start: 9 * 60, end: 17 * 60 };
 
@@ -44,6 +48,15 @@ function savedView(): View {
     return v === "week" || v === "day" ? v : "month";
   } catch {
     return "month";
+  }
+}
+
+/** The plan is shown behind the events unless it was hidden. */
+function savedShowPlan(): boolean {
+  try {
+    return localStorage.getItem(PLAN_KEY) !== "hidden";
+  } catch {
+    return true;
   }
 }
 
@@ -70,10 +83,11 @@ type Panel =
   | { mode: "day"; day: string }
   | { mode: "task"; task: Task }
   | { mode: "bill"; id: string }
+  | { mode: "block"; day: string; blockId: string }
   | { mode: "settings" }
   | null;
 
-type Data = { occurrences: Occurrence[]; tasks: Task[]; daysOff: DayOff[]; bills: Bill[] };
+type Data = { occurrences: Occurrence[]; tasks: Task[]; daysOff: DayOff[]; bills: Bill[]; planDays: PlanDay[] };
 
 const panelCard = `flex flex-col gap-4 p-5 ${panel}`;
 const round =
@@ -92,6 +106,8 @@ export function CalendarModule() {
   const [panel, setPanel] = useState<Panel>(null);
   const household = useHousehold();
   const [attempt, setAttempt] = useState(0);
+  const [planning, setPlanning] = useState(false);
+  const [showPlan, setShowPlan] = useState(savedShowPlan);
   const [suggesting, setSuggesting] = useState(false);
   const sideRef = useRef<HTMLDivElement>(null);
 
@@ -105,6 +121,16 @@ export function CalendarModule() {
       localStorage.setItem(VIEW_KEY, next);
     } catch {
       // Remembering the view is only a convenience.
+    }
+  }
+
+  function togglePlan() {
+    const next = !showPlan;
+    setShowPlan(next);
+    try {
+      localStorage.setItem(PLAN_KEY, next ? "shown" : "hidden");
+    } catch {
+      // Only a convenience.
     }
   }
 
@@ -124,12 +150,19 @@ export function CalendarModule() {
         setActionError(`Could not load your bills: ${e.message}`);
         return [] as Bill[];
       }),
-    ]).then(([occurrences, tasks, daysOff, sum, bills]) => {
+      // The month grid has no room for hours.
+      view === "month"
+        ? []
+        : calendarApi.planDays(first, last).catch((e: Error) => {
+            setActionError(`Could not load your week plan: ${e.message}`);
+            return [] as PlanDay[];
+          }),
+    ]).then(([occurrences, tasks, daysOff, sum, bills, planDays]) => {
       if (request !== latest.current) return;
-      setData({ occurrences, tasks: tasks.map((t) => unsaved.current.get(t.id)?.(t) ?? t), daysOff, bills });
+      setData({ occurrences, tasks: tasks.map((t) => unsaved.current.get(t.id)?.(t) ?? t), daysOff, bills, planDays });
       setSummary(sum);
     });
-  }, [first, last, month, today]);
+  }, [first, last, month, today, view]);
 
   useEffect(() => {
     reload().catch((e: Error) => setError(`Could not load your calendar: ${e.message}`));
@@ -235,6 +268,41 @@ export function CalendarModule() {
     await reload();
   }
 
+  /** Changes one block of the plan, then reloads (the balance is counted by the server). */
+  async function changeBlock(action: () => Promise<unknown>) {
+    await action();
+    await reload();
+  }
+
+  /** A dragged block changes that day only; its panel offers "every week". */
+  async function moveBlock(day: string, block: DayBlock, times: { start: number; end: number }) {
+    setActionError(null);
+    const change = { start_min: times.start, end_min: times.end };
+    setData(
+      (d) =>
+        d && {
+          ...d,
+          planDays: d.planDays.map((p) => (p.date === day ? { ...p, blocks: p.blocks.map((b) => (b.block_id === block.block_id ? { ...b, ...change } : b)) } : p)),
+        },
+    );
+    setPanel({ mode: "block", day, blockId: block.block_id! });
+    try {
+      await calendarApi.changeBlockOn(block.block_id!, day, change);
+    } catch (e) {
+      setActionError(`Could not move "${block.title}": ${(e as Error).message}`);
+    }
+    await reload().catch(() => {});
+  }
+
+  async function restoreBlock(day: string, blockId: string) {
+    setActionError(null);
+    try {
+      await changeBlock(() => calendarApi.restoreBlockOn(blockId, day));
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  }
+
   async function saveTask(input: TaskInput) {
     if (panel?.mode !== "task") return;
     await todoApi.updateTask(panel.task.id, input);
@@ -275,6 +343,9 @@ export function CalendarModule() {
   const tasks = withoutReminders(data?.tasks ?? [], bills);
   const openBill = (bill: Bill) => setPanel({ mode: "bill", id: bill.id });
   const shownBill = panel?.mode === "bill" ? bills.find((b) => b.id === panel.id) : undefined;
+
+  const planDays = data?.planDays ?? [];
+  const shownBlock = panel?.mode === "block" ? planDays.find((d) => d.date === panel.day)?.blocks.find((b) => b.block_id === panel.blockId) : undefined;
 
   return (
     <DragProvider onDrop={moveTask}>
@@ -321,6 +392,14 @@ export function CalendarModule() {
                   </button>
                 ))}
               </div>
+              <button type="button" onClick={() => setPlanning(true)} className={secondary}>
+                Week plan
+              </button>
+              {view !== "month" && planDays.length > 0 && (
+                <button type="button" aria-pressed={showPlan} onClick={togglePlan} className={secondary}>
+                  {showPlan ? "Hide plan" : "Show plan"}
+                </button>
+              )}
               <button type="button" onClick={() => setSuggesting(true)} className={secondary}>
                 ✨ Prepare tasks
               </button>
@@ -365,6 +444,9 @@ export function CalendarModule() {
               daysOff={data.daysOff}
               onToggleTask={toggleTask}
               onOpenTask={(task) => setPanel({ mode: "task", task })}
+              planDays={showPlan ? planDays : undefined}
+              onOpenBlock={(day, block) => block.block_id && setPanel({ mode: "block", day, blockId: block.block_id })}
+              onMoveBlock={moveBlock}
               workStart={hours.start}
               workEnd={hours.end}
               onCreate={(defaults) => setPanel({ mode: "new", defaults })}
@@ -439,6 +521,23 @@ export function CalendarModule() {
             <aside aria-label="Bill" className={panelCard}>
               <BillPanel key={shownBill.id} bill={shownBill} onPay={(paid) => payBill(shownBill, paid)} onClose={() => setPanel(null)} />
             </aside>
+          ) : panel?.mode === "block" && shownBlock ? (
+            <aside aria-label="Plan block" className={panelCard}>
+              <BlockPanel
+                key={`${panel.day}-${panel.blockId}-${shownBlock.start_min}-${shownBlock.end_min}`}
+                day={panel.day}
+                block={shownBlock}
+                onDay={(times: BlockTimes | null) => changeBlock(() => calendarApi.changeBlockOn(panel.blockId, panel.day, times))}
+                onEveryWeek={(times) =>
+                  changeBlock(async () => {
+                    await calendarApi.moveBlock(panel.blockId, times);
+                    await calendarApi.restoreBlockOn(panel.blockId, panel.day);
+                  })
+                }
+                onRestore={() => changeBlock(() => calendarApi.restoreBlockOn(panel.blockId, panel.day))}
+                onClose={() => setPanel(null)}
+              />
+            </aside>
           ) : panel?.mode === "settings" ? (
             <>
               <button type="button" onClick={() => setPanel(null)} className={`${secondary} self-start`}>
@@ -448,12 +547,14 @@ export function CalendarModule() {
             </>
           ) : (
             <>
+              {planDays.length > 0 && <BalanceCard days={planDays} onRestore={restoreBlock} />}
               <SummaryCard summary={summary?.month ?? null} />
               <UpcomingCard upcoming={summary?.upcoming ?? null} onOpen={(item) => openEvent(item.id)} />
             </>
           )}
         </div>
       </div>
+      {planning && <PlanDialog today={today} day={first <= today && today <= last ? today : first} onClose={() => setPlanning(false)} onSaved={() => reload().catch(() => {})} />}
       {suggesting && <SuggestDialog today={today} onClose={() => setSuggesting(false)} onApplied={() => reload().catch(() => {})} />}
     </DragProvider>
   );

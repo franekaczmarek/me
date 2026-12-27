@@ -1,6 +1,6 @@
 // Backend calls for the calendar: events, side-card summary, work schedule and days off.
 import { api } from "@/lib/api";
-import type { Bill, CalendarEvent, EventInput, EventParseResult, Occurrence, Suggestion, SuggestResult, Summary } from "./types";
+import type { Bill, CalendarEvent, EventInput, EventParseResult, Occurrence, PlanDay, PlanInput, PlanPreview, Suggestion, SuggestResult, Summary, WeekPlan } from "./types";
 
 export type WorkSchedule = {
   /** ISO weekdays, 1 = Monday … 7 = Sunday. */
@@ -42,6 +42,21 @@ export const calendarApi = {
   saveEvent: (id: string, input: EventInput) => api<CalendarEvent>(`/calendar/events/${id}`, json("PUT", input)),
   deleteEvent: (id: string) => api<void>(`/calendar/events/${id}`, { method: "DELETE" }),
   summary: (month: string, today: string) => api<Summary>(`/calendar/summary?month=${month}&today=${today}`),
+
+  plans: () => api<WeekPlan[]>("/calendar/plans"),
+  /** The week the form gives, what doesn't fit and the time left; saves nothing. */
+  previewPlan: (plan: PlanInput, id: string | null) => api<PlanPreview>(`/calendar/plans/preview${id ? `?plan_id=${id}` : ""}`, json("POST", plan)),
+  /** `shortenPrevious`: the plan still running on the first day ends the day before. */
+  savePlan: (id: string | null, plan: PlanInput, shortenPrevious: boolean) =>
+    api<WeekPlan>(id ? `/calendar/plans/${id}` : "/calendar/plans", json(id ? "PUT" : "POST", { ...plan, shorten_previous: shortenPrevious })),
+  deletePlan: (id: string) => api<void>(`/calendar/plans/${id}`, { method: "DELETE" }),
+  /** Blocks and time left of the days in [start, end] that have a plan. */
+  planDays: (start: string, end: string) => api<PlanDay[]>(`/calendar/plan-days?start=${start}&end=${end}`),
+  moveBlock: (id: string, times: { start_min: number; end_min: number }) => api<void>(`/calendar/plan-blocks/${id}`, json("PUT", times)),
+  /** Another time on one day only; null leaves the block out that day. */
+  changeBlockOn: (id: string, day: string, time: { start_min: number; end_min: number } | null) =>
+    api<void>(`/calendar/plan-blocks/${id}/days/${day}`, json("PUT", { time })),
+  restoreBlockOn: (id: string, day: string) => api<void>(`/calendar/plan-blocks/${id}/days/${day}`, { method: "DELETE" }),
 
   /** Claude reads a note into event drafts for a preview; saves nothing. */
   parse: (text: string, today: string) => api<EventParseResult>("/calendar/parse", json("POST", { text, today })),

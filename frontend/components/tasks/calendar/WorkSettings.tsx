@@ -81,6 +81,7 @@ function ScheduleCard() {
     <section aria-label="Work schedule" className={card}>
       <form onSubmit={save} className="flex flex-col gap-4" noValidate>
         <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Work schedule</h2>
+        <p className="-mt-3 text-xs text-[#6e6e73] dark:text-zinc-400">On days with a week plan, the plan&apos;s chores time counts instead.</p>
         {error && <Message kind="error">{error}</Message>}
         {info && <Message kind="info">{info}</Message>}
 
