@@ -9,6 +9,7 @@ import type { DaysFeed, Task, TaskInput } from "@/lib/tasks/todo/types";
 import { DayCard } from "./DayCard";
 import { DailyCard } from "./DailyCard";
 import { DragProvider, DropZone, INBOX } from "./dnd";
+import { PlanUpdates } from "@/components/tasks/calendar/PlanUpdates";
 import { SlotsDialog } from "@/components/tasks/calendar/SlotsDialog";
 import { SuggestDialog } from "@/components/tasks/calendar/SuggestDialog";
 import { PlanDialog } from "./PlanDialog";
@@ -182,6 +183,7 @@ export function TodoModule() {
               </div>
             )}
           </header>
+          <PlanUpdates version={version} onChanged={() => reload(false).catch(() => {})} />
           <SmartAdd today={feed.today} onAdded={() => reload().catch(() => {})} />
           <div className="flex flex-col gap-7 md:max-h-[calc(100dvh-13rem)] md:overflow-y-auto md:pr-1 md:pb-4" data-testid="day-list">
             {feed.days.map((day) => (

@@ -2,12 +2,12 @@
 
 import { card, meta, secondary, sectionTitle } from "@/components/styles";
 import { shortDay } from "@/lib/tasks/calendar/format";
-import { clock, KINDS, totals } from "@/lib/tasks/calendar/plan";
+import { clock, doneMinutes, KINDS, TICKED, totals } from "@/lib/tasks/calendar/plan";
 import type { PlanDay } from "@/lib/tasks/calendar/types";
 import { formatMinutes } from "@/lib/tasks/todo/format";
 
 /** Where the planned time goes, and how much is left on each day. */
-export function BalanceCard({ days, onRestore, onSchedule }: { days: PlanDay[]; onRestore: (day: string, blockId: string) => void; onSchedule: () => void }) {
+export function BalanceCard({ days, onRestore, onSchedule, onPriorities }: { days: PlanDay[]; onRestore: (day: string, blockId: string) => void; onSchedule: () => void; onPriorities: () => void }) {
   const sum = (pick: (d: PlanDay) => number) => days.reduce((n, d) => n + pick(d), 0);
   const one = days.length === 1 ? days[0] : null;
   const skipped = days.flatMap((d) => d.skipped.map((s) => ({ ...s, day: d.date })));
@@ -29,7 +29,10 @@ export function BalanceCard({ days, onRestore, onSchedule }: { days: PlanDay[]; 
       </dl>
       <h3 className={`mt-4 ${meta}`}>Planned</h3>
       <dl aria-label="Planned time" className="mt-1.5 flex flex-col gap-1.5 text-sm">
-        {totals(days).map((t) => line(KINDS[t.kind].label, t.minutes, KINDS[t.kind].color))}
+        {totals(days).map((t) => {
+          const done = TICKED.includes(t.kind) ? doneMinutes(days, t.kind) : 0;
+          return line(done ? `${KINDS[t.kind].label} · ${formatMinutes(done)} done` : KINDS[t.kind].label, t.minutes, KINDS[t.kind].color);
+        })}
         {sum((d) => d.event_min) > 0 && line("Events", sum((d) => d.event_min))}
         {sum((d) => d.break_min) > 0 && line("Breaks", sum((d) => d.break_min))}
       </dl>
@@ -49,6 +52,9 @@ export function BalanceCard({ days, onRestore, onSchedule }: { days: PlanDay[]; 
       )}
       <button type="button" onClick={onSchedule} className={`mt-4 w-full ${secondary}`}>
         Schedule tasks
+      </button>
+      <button type="button" onClick={onPriorities} className={`mt-2 w-full ${secondary}`}>
+        Priorities
       </button>
     </section>
   );

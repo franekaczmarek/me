@@ -9,6 +9,7 @@ import { dayOffOn } from "@/lib/tasks/calendar/daysOff";
 import { toInput } from "@/lib/tasks/calendar/events";
 import { billAmount, formatTime, fullDay, longDay, monthTitle, weekTitle } from "@/lib/tasks/calendar/format";
 import { addMonths, minutesOf, monthGrid, onDay, startOfMonth, startOfWeek, timeOf, withoutReminders } from "@/lib/tasks/calendar/grid";
+import { blockKey } from "@/lib/tasks/calendar/plan";
 import type { Bill, CalendarEvent, DayBlock, EventInput, Occurrence, PlanDay, Summary } from "@/lib/tasks/calendar/types";
 import { localToday, todoApi } from "@/lib/tasks/todo/api";
 import { completionTime } from "@/lib/tasks/todo/feed";
@@ -24,6 +25,8 @@ import { DayOffMenu } from "./DayOffMenu";
 import { type EventDefaults, EventForm } from "./EventForm";
 import { MonthView } from "./MonthView";
 import { PlanDialog } from "./PlanDialog";
+import { PlanUpdates } from "./PlanUpdates";
+import { PrioritiesDialog } from "./PrioritiesDialog";
 import { SummaryCard, UpcomingCard } from "./SideCards";
 import { SmartEventAdd } from "./SmartEventAdd";
 import { SlotsDialog } from "./SlotsDialog";
@@ -107,6 +110,7 @@ export function CalendarModule() {
   const [panel, setPanel] = useState<Panel>(null);
   const household = useHousehold();
   const [attempt, setAttempt] = useState(0);
+  const [ranking, setRanking] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [showPlan, setShowPlan] = useState(savedShowPlan);
   // Hours for tasks: a plain proposal, or one that clears sick days.
@@ -141,7 +145,7 @@ export function CalendarModule() {
   const latest = useRef(0);
   // Task changes not saved yet, laid over every load so a reload can't undo them on screen.
   const unsaved = useRef(new Map<string, (t: Task) => Task>());
-  const reload = useCallback(() => {
+  const load = useCallback(() => {
     const request = ++latest.current;
     return Promise.all([
       calendarApi.occurrences(first, last),
@@ -166,10 +170,13 @@ export function CalendarModule() {
       setSummary(sum);
     });
   }, [first, last, month, today, view]);
+  // After a change the plan is checked again too (see PlanUpdates); showing another week needs no check.
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => load().finally(() => setVersion((v) => v + 1)), [load]);
 
   useEffect(() => {
-    reload().catch((e: Error) => setError(`Could not load your calendar: ${e.message}`));
-  }, [reload, attempt]);
+    load().catch((e: Error) => setError(`Could not load your calendar: ${e.message}`));
+  }, [load, attempt]);
 
   useEffect(() => {
     calendarApi
@@ -294,6 +301,30 @@ export function CalendarModule() {
     await reload();
   }
 
+  /** Another time on this day only, or left out (null). */
+  const changeOn = (day: string, block: DayBlock, times: BlockTimes | null) =>
+    block.block_id
+      ? calendarApi.changeBlockOn(block.block_id, day, times)
+      : times
+        ? calendarApi.moveExtra(block.override_id!, times)
+        : calendarApi.deleteExtra(block.override_id!);
+
+  /** Ticked off (or not) at once on screen, then saved. */
+  async function checkBlock(day: string, block: DayBlock) {
+    setActionError(null);
+    const done = !block.done;
+    setData(
+      (d) =>
+        d && { ...d, planDays: d.planDays.map((p) => (p.date === day ? { ...p, blocks: p.blocks.map((b) => (blockKey(b) === blockKey(block) ? { ...b, done } : b)) } : p)) },
+    );
+    try {
+      await calendarApi.checkBlock(day, block, done);
+    } catch (e) {
+      setActionError(`Could not save "${block.title}": ${(e as Error).message}`);
+    }
+    await reload().catch(() => {});
+  }
+
   /** A dragged block changes that day only; its panel offers "every week". */
   async function moveBlock(day: string, block: DayBlock, times: { start: number; end: number }) {
     setActionError(null);
@@ -302,12 +333,12 @@ export function CalendarModule() {
       (d) =>
         d && {
           ...d,
-          planDays: d.planDays.map((p) => (p.date === day ? { ...p, blocks: p.blocks.map((b) => (b.block_id === block.block_id ? { ...b, ...change } : b)) } : p)),
+          planDays: d.planDays.map((p) => (p.date === day ? { ...p, blocks: p.blocks.map((b) => (blockKey(b) === blockKey(block) ? { ...b, ...change } : b)) } : p)),
         },
     );
-    setPanel({ mode: "block", day, blockId: block.block_id! });
+    setPanel({ mode: "block", day, blockId: blockKey(block) });
     try {
-      await calendarApi.changeBlockOn(block.block_id!, day, change);
+      await changeOn(day, block, change);
     } catch (e) {
       setActionError(`Could not move "${block.title}": ${(e as Error).message}`);
     }
@@ -365,7 +396,7 @@ export function CalendarModule() {
   const shownBill = panel?.mode === "bill" ? bills.find((b) => b.id === panel.id) : undefined;
 
   const planDays = data?.planDays ?? [];
-  const shownBlock = panel?.mode === "block" ? planDays.find((d) => d.date === panel.day)?.blocks.find((b) => b.block_id === panel.blockId) : undefined;
+  const shownBlock = panel?.mode === "block" ? planDays.find((d) => d.date === panel.day)?.blocks.find((b) => blockKey(b) === panel.blockId) : undefined;
 
   return (
     <DragProvider onDrop={moveTask}>
@@ -436,6 +467,7 @@ export function CalendarModule() {
           </header>
           <SmartEventAdd today={today} onAdded={() => reload().catch(() => {})} />
           {actionError && <Message kind="error">{actionError}</Message>}
+          <PlanUpdates version={version} onChanged={() => load().catch(() => {})} />
           {!data ? null : view === "month" ? (
             <MonthView
               month={cursor}
@@ -465,7 +497,8 @@ export function CalendarModule() {
               onToggleTask={toggleTask}
               onOpenTask={(task) => setPanel({ mode: "task", task })}
               planDays={showPlan ? planDays : undefined}
-              onOpenBlock={(day, block) => block.block_id && setPanel({ mode: "block", day, blockId: block.block_id })}
+              onOpenBlock={(day, block) => setPanel({ mode: "block", day, blockId: blockKey(block) })}
+              onCheckBlock={checkBlock}
               onMoveBlock={moveBlock}
               onMoveTask={moveTimedTask}
               workStart={hours.start}
@@ -548,10 +581,12 @@ export function CalendarModule() {
                 key={`${panel.day}-${panel.blockId}-${shownBlock.start_min}-${shownBlock.end_min}`}
                 day={panel.day}
                 block={shownBlock}
-                onDay={(times: BlockTimes | null) => changeBlock(() => calendarApi.changeBlockOn(panel.blockId, panel.day, times))}
+                onDay={(times: BlockTimes | null) => changeBlock(() => changeOn(panel.day, shownBlock, times))}
+                onCheck={() => checkBlock(panel.day, shownBlock)}
+                onImportance={(importance) => changeBlock(() => calendarApi.setImportance(panel.blockId, importance))}
                 onEveryWeek={(times) =>
                   changeBlock(async () => {
-                    await calendarApi.moveBlock(panel.blockId, times);
+                    await calendarApi.moveBlock(panel.blockId, panel.day, times);
                     await calendarApi.restoreBlockOn(panel.blockId, panel.day);
                   })
                 }
@@ -568,7 +603,7 @@ export function CalendarModule() {
             </>
           ) : (
             <>
-              {planDays.length > 0 && <BalanceCard days={planDays} onRestore={restoreBlock} onSchedule={() => setSlots({})} />}
+              {planDays.length > 0 && <BalanceCard days={planDays} onRestore={restoreBlock} onSchedule={() => setSlots({})} onPriorities={() => setRanking(true)} />}
               <SummaryCard summary={summary?.month ?? null} />
               <UpcomingCard upcoming={summary?.upcoming ?? null} onOpen={(item) => openEvent(item.id)} />
             </>
@@ -576,6 +611,7 @@ export function CalendarModule() {
         </div>
       </div>
       {slots && <SlotsDialog today={today} sick={slots.sick} onClose={() => setSlots(null)} onApplied={() => reload().catch(() => {})} />}
+      {ranking && <PrioritiesDialog onClose={() => setRanking(false)} onSaved={() => setVersion((v) => v + 1)} />}
       {planning && <PlanDialog today={today} day={first <= today && today <= last ? today : first} onClose={() => setPlanning(false)} onSaved={() => reload().catch(() => {})} />}
       {suggesting && <SuggestDialog today={today} onClose={() => setSuggesting(false)} onApplied={() => reload().catch(() => {})} />}
     </DragProvider>

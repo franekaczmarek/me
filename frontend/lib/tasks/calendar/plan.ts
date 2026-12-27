@@ -1,6 +1,6 @@
 // Week plan helpers: kinds with their names and colours, form defaults, totals.
 import type { WorkSchedule } from "./api";
-import type { BlockKind, PlanDay, PlanForm, PlanInput, PlanItem } from "./types";
+import type { BlockKind, DayBlock, PlanDay, PlanForm, PlanInput, PlanItem } from "./types";
 
 export const KINDS: Record<BlockKind, { label: string; color: string }> = {
   sleep: { label: "Sleep", color: "#9b87f5" },
@@ -63,6 +63,19 @@ export function planProblem(plan: PlanInput): string | null {
     if (!(i.minutes >= 5)) return `“${i.title}” needs at least 5 minutes.`;
   }
   return null;
+}
+
+/** Kinds that are ticked off; the others count as done. */
+export const TICKED: BlockKind[] = ["chores", "study", "activity", "reading"];
+
+/** Kinds that give way by the ranking, so a single block can be made more or less important. */
+export const RANKED: BlockKind[] = [...TICKED, "leisure"];
+
+export const blockKey = (b: DayBlock) => b.block_id ?? b.override_id!;
+
+/** Minutes ticked off per kind. */
+export function doneMinutes(days: PlanDay[], kind: BlockKind): number {
+  return days.flatMap((d) => d.blocks).reduce((n, b) => (b.kind === kind && b.done ? n + b.end_min - b.start_min : n), 0);
 }
 
 /** Task time in To-do comes from chores blocks, so a plan without them leaves none. */

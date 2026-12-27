@@ -128,7 +128,19 @@ export type PlanPreview = {
 };
 
 /** A block of the week plan on one day; `override_id` = that day differs from the usual week. */
-export type DayBlock = { block_id: string | null; override_id: string | null; kind: BlockKind; title: string; start_min: number; end_min: number };
+export type Importance = "low" | "normal" | "high";
+/** `block_id` null = an extra block of one day (`override_id`), e.g. one that makes up for `source_day`. */
+export type DayBlock = {
+  block_id: string | null;
+  override_id: string | null;
+  kind: BlockKind;
+  title: string;
+  start_min: number;
+  end_min: number;
+  importance?: Importance;
+  done?: boolean;
+  source_day?: string | null;
+};
 export type PlanDay = Balance & { date: string; plan_id: string; blocks: DayBlock[]; skipped: { block_id: string; title: string }[] };
 
 /** A proposed day and hour for a task; `to_time` null = the day only (it has no week plan). */
@@ -148,4 +160,26 @@ export type SickProposal = {
   blocks: { block_id: string; day: string; kind: BlockKind; title: string; start_min: number; end_min: number }[];
   changes: TaskSlot[];
   unplaced: NoSlot[];
+};
+
+export type RankedKind = "chores" | "study" | "activity" | "reading" | "leisure";
+/** `auto` = the plan moves things on its own. */
+export type Priorities = { ranking: RankedKind[]; auto: boolean };
+/** Something the plan moved; `to_day` null = there was no room for it. */
+export type PlanChange = {
+  kind: string;
+  title: string;
+  from_day: string;
+  from_min: number;
+  to_day: string | null;
+  to_min: number | null;
+  reason: string;
+};
+export type Replanned = {
+  auto: boolean;
+  /** Something moved just now. */
+  changed: boolean;
+  /** Not dismissed yet; each group is undone together. */
+  groups: { id: string; changes: PlanChange[] }[];
+  unplaced: { kind: string; title: string; day: string }[];
 };

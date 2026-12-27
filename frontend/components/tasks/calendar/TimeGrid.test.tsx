@@ -185,9 +185,9 @@ describe("TimeGrid", () => {
     const block = screen.getByRole("button", { name: /^Study, 18:00/ });
     drag(block, { x: 150, y: at(1085) }, { x: 450, y: at(1085 + 21) });
     expect(props.onMoveBlock).toHaveBeenLastCalledWith("2026-10-13", study, { date: "2026-10-13", start: 1100, end: 1160 });
-    drag(block.parentElement!.querySelector("[data-resize]")!, { x: 150, y: at(1140) }, { x: 150, y: at(1140 - 29) });
+    drag(block.closest("[data-plan-block]")!.querySelector("[data-resize]")!, { x: 150, y: at(1140) }, { x: 150, y: at(1140 - 29) });
     expect(props.onMoveBlock).toHaveBeenLastCalledWith("2026-10-13", study, { date: "2026-10-13", start: 1080, end: 1110 });
-    expect(block.parentElement!.style.height).toBe(`${HOUR_PX - 1}px`);
+    expect(block.closest<HTMLElement>("[data-plan-block]")!.style.height).toBe(`${HOUR_PX - 1}px`);
   });
 
   it("opens a block of the plan, and still creates events on top of it", async () => {

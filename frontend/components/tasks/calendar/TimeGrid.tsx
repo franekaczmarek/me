@@ -20,7 +20,7 @@ import {
   timeOf,
   weekSegments,
 } from "@/lib/tasks/calendar/grid";
-import { clock, KINDS } from "@/lib/tasks/calendar/plan";
+import { clock, KINDS, TICKED } from "@/lib/tasks/calendar/plan";
 import type { Bill, DayBlock, Occurrence, PlanDay } from "@/lib/tasks/calendar/types";
 import { darken, lighten, withAlpha } from "@/lib/colors";
 import type { Task } from "@/lib/tasks/todo/types";
@@ -62,6 +62,7 @@ type Props = {
   onToggleTask: (task: Task) => void;
   onOpenTask: (task: Task) => void;
   onOpenBill: (bill: Bill) => void;
+  onCheckBlock?: (day: string, block: DayBlock) => void;
   /** A task with an hour was dragged; a new length comes only from its bottom edge. */
   onMoveTask?: (task: Task, change: TimeChange, resized: boolean) => void;
   onShowDay?: (day: string) => void;
@@ -92,7 +93,7 @@ const nowMinutes = () => {
 };
 
 export function TimeGrid(props: Props) {
-  const { days, today, occurrences, tasks, bills, daysOff, workStart, workEnd, onCreate, onOpen, onMove, onToggleTask, onOpenTask, onOpenBill, onShowDay, onSetDayOff, planDays, onOpenBlock, onMoveBlock, onMoveTask } = props;
+  const { days, today, occurrences, tasks, bills, daysOff, workStart, workEnd, onCreate, onOpen, onMove, onToggleTask, onOpenTask, onOpenBill, onShowDay, onSetDayOff, planDays, onOpenBlock, onMoveBlock, onCheckBlock, onMoveTask } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const columns = useRef<(HTMLDivElement | null)[]>([]);
   const ghost = useRef<HTMLDivElement>(null);
@@ -316,6 +317,7 @@ export function TimeGrid(props: Props) {
                     key={b.block_id ?? b.override_id}
                     block={b}
                     onOpen={() => onOpenBlock?.(day, b)}
+                    onCheck={onCheckBlock && TICKED.includes(b.kind) ? () => onCheckBlock(day, b) : undefined}
                     onPress={(e, kind, el) =>
                       begin(e, { kind, dayIndex, el, from: { start: b.start_min, end: b.end_min }, step: 5, stays: true, onDrop: (r) => onMoveBlock?.(day, b, r) })
                     }
@@ -377,6 +379,7 @@ function AllDayCell({ day, onClick }: { day: string; onClick: () => void }) {
 type PlanBlockProps = {
   block: DayBlock;
   onOpen: () => void;
+  onCheck?: () => void;
   onPress: (e: React.PointerEvent, kind: "move" | "resize", el: HTMLElement) => void;
 };
 
@@ -384,36 +387,52 @@ type PlanBlockProps = {
  * A block of the week plan: pale, behind the events. Only its name and bottom edge can be grabbed,
  * so pressing anywhere else on it still creates an event.
  */
-function PlanBlock({ block: b, onOpen, onPress }: PlanBlockProps) {
+function PlanBlock({ block: b, onOpen, onCheck, onPress }: PlanBlockProps) {
   const { color, label } = KINDS[b.kind];
   const height = (b.end_min - b.start_min) * PX - 1;
   // Sleep over midnight is two blocks: it is changed in the plan, not dragged.
-  const draggable = b.kind !== "sleep" && b.block_id !== null;
+  const draggable = b.kind !== "sleep" && !b.done;
   const press = (kind: "move" | "resize") => (e: React.PointerEvent) => {
     if (e.pointerType === "touch" || !draggable) return;
     e.preventDefault();
-    onPress(e, kind, (e.currentTarget as HTMLElement).parentElement!);
+    onPress(e, kind, (e.currentTarget as HTMLElement).closest<HTMLElement>("[data-plan-block]")!);
   };
+  const row = Math.min(height, 16);
   return (
     <div
       data-plan-block={b.kind}
       className="@container pointer-events-none absolute inset-x-0.5 overflow-hidden rounded-md border-l-2"
       style={{ top: b.start_min * PX, height, background: withAlpha(color, 0.11), borderColor: withAlpha(color, 0.7), willChange: "transform" }}
     >
-      <button
-        type="button"
-        aria-label={`${b.title}, ${clock(b.start_min)} – ${clock(b.end_min)}, ${label} in your plan`}
-        onClick={onOpen}
-        onPointerDown={press("move")}
-        style={{ height: Math.min(height, 16), "--label": darken(color, 0.55), "--label-dark": lighten(color, 0.35) } as React.CSSProperties}
-        className={`pointer-events-auto flex max-w-full items-center gap-1 rounded px-1 text-left text-[10px] leading-none font-medium text-(--label) select-none hover:underline dark:text-(--label-dark) ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
-      >
-        <span className="truncate">{b.title}</span>
-        <span data-time className="hidden shrink-0 opacity-75 @[6.5rem]:inline">
-          {clock(b.start_min)}
-        </span>
-        {b.override_id && <span aria-hidden>•</span>}
-      </button>
+      <div className="flex items-center" style={{ height: row }}>
+        {onCheck && (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={!!b.done}
+            aria-label={`${b.done ? "Not done" : "Done"}: ${b.title}, ${clock(b.start_min)}`}
+            onClick={onCheck}
+            className="pointer-events-auto relative ml-1 grid size-3 shrink-0 place-items-center rounded-full border-[1.5px] text-[7px] leading-none text-white after:absolute after:-inset-1"
+            style={{ borderColor: color, background: b.done ? "#34c38f" : undefined }}
+          >
+            {b.done && "✓"}
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label={`${b.title}, ${clock(b.start_min)} – ${clock(b.end_min)}, ${label} in your plan`}
+          onClick={onOpen}
+          onPointerDown={press("move")}
+          style={{ height: row, "--label": darken(color, 0.55), "--label-dark": lighten(color, 0.35) } as React.CSSProperties}
+          className={`pointer-events-auto flex min-w-0 items-center gap-1 rounded px-1 text-left text-[10px] leading-none font-medium text-(--label) select-none hover:underline dark:text-(--label-dark) ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+        >
+          <span className={`truncate ${b.done ? "line-through opacity-70" : ""}`}>{b.title}</span>
+          <span data-time className="hidden shrink-0 opacity-75 @[6.5rem]:inline">
+            {clock(b.start_min)}
+          </span>
+          {b.override_id && <span aria-hidden>•</span>}
+        </button>
+      </div>
       {draggable && height > 24 && <span aria-hidden data-resize onPointerDown={press("resize")} className="pointer-events-auto absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize" />}
     </div>
   );

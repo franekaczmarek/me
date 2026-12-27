@@ -418,3 +418,45 @@ test("a week plan: described, previewed, saved, changed on one day and followed 
     for (const p of await mine()) await api.delete(`/calendar/plans/${p.id}`);
   }
 });
+
+test("an event pushes study later on its own, undo puts it back, and it can be ticked off", async ({ page, request }) => {
+  await logIn(page);
+  const api = await apiClient(page, request);
+  const name = `e2e-${Date.now()} replan`;
+  const mine = async () => (await (await api.get("/calendar/plans")).json()).filter((p: { name: string }) => p.name.startsWith("e2e-"));
+  for (const p of await mine()) await api.delete(`/calendar/plans/${p.id}`);
+  const days = [1, 2, 3, 4, 5, 6, 7];
+  const form = { sleep_start: "23:00", sleep_end: "07:00", work: [], items: [{ title: name, kind: "study", minutes: 60, days, start: "17:00" }], buffer_min: 10 };
+  expect((await api.post("/calendar/plans", { name, starts_on: localDay(), ends_on: null, form, shorten_previous: false })).ok()).toBeTruthy();
+  const event = await (
+    await api.post("/calendar/events", { title: `${name} dentist`, start_date: localDay(1), end_date: localDay(1), start_time: "16:30", end_time: "17:30" })
+  ).json();
+
+  try {
+    await page.goto("/tasks/calendar");
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    await page.getByRole("button", { name: "Next day" }).click();
+    const updates = page.getByRole("region", { name: "Plan updated" });
+    await expect(updates.getByText(/17:00 → 17:40/)).toBeVisible();
+    await expect(page.getByRole("button", { name: `${name}, 17:40 – 18:40, Study in your plan` })).toBeVisible();
+    await updates.getByRole("button", { name: /^Undo/ }).click();
+    await expect(updates).toBeHidden();
+    await expect(page.getByRole("button", { name: `${name}, 17:00 – 18:00, Study in your plan` })).toBeVisible();
+
+    await page.getByRole("checkbox", { name: `Done: ${name}, 17:00` }).click();
+    await expect(page.getByRole("checkbox", { name: `Not done: ${name}, 17:00` })).toBeVisible();
+
+    // The ranking is remembered.
+    await page.getByRole("button", { name: "Priorities" }).click();
+    const dialog = page.getByRole("dialog", { name: "Priorities" });
+    await dialog.getByRole("button", { name: "Move Reading up" }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    expect((await (await api.get("/calendar/priorities")).json()).ranking.indexOf("reading")).toBe(2);
+  } finally {
+    const now = "12:00";
+    await api.put("/calendar/priorities", { ranking: ["chores", "study", "activity", "reading", "leisure"], auto: true, today: localDay(), now });
+    await api.delete(`/calendar/events/${event.id}`);
+    for (const p of await mine()) await api.delete(`/calendar/plans/${p.id}`);
+  }
+});

@@ -15,6 +15,11 @@ const calendarApi = vi.hoisted(() => ({
   bills: vi.fn(),
   payBill: vi.fn(),
   planDays: vi.fn(),
+  replan: vi.fn(),
+  checkBlock: vi.fn(),
+  setImportance: vi.fn(),
+  moveExtra: vi.fn(),
+  deleteExtra: vi.fn(),
   taskSlots: vi.fn(),
   sickProposal: vi.fn(),
   applyTaskSlots: vi.fn(),
@@ -105,6 +110,7 @@ beforeEach(() => {
   calendarApi.summary.mockResolvedValue(summary);
   calendarApi.bills.mockResolvedValue([]);
   calendarApi.planDays.mockResolvedValue([]);
+  calendarApi.replan.mockResolvedValue({ auto: true, changed: false, groups: [], unplaced: [] });
   calendarApi.event.mockImplementation(async (id: string) => (id === "e1" ? birthday : doctor));
   calendarApi.createEvent.mockResolvedValue(doctor);
   calendarApi.saveEvent.mockResolvedValue(doctor);
@@ -492,9 +498,44 @@ describe("CalendarModule", () => {
       await userEvent.click(within(panel).getByRole("button", { name: "Only this day" }));
       expect(calendarApi.changeBlockOn).toHaveBeenLastCalledWith("b1", "2026-10-11", { start_min: 1080, end_min: 1170 });
       await userEvent.click(within(panel).getByRole("button", { name: "Every Sunday" }));
-      expect(calendarApi.moveBlock).toHaveBeenCalledWith("b1", { start_min: 1080, end_min: 1170 });
+      expect(calendarApi.moveBlock).toHaveBeenCalledWith("b1", "2026-10-11", { start_min: 1080, end_min: 1170 });
       await userEvent.click(within(panel).getByRole("button", { name: "Leave out this day" }));
       expect(calendarApi.changeBlockOn).toHaveBeenLastCalledWith("b1", "2026-10-11", null);
+    });
+
+    it("ticks a block off and checks the plan again", async () => {
+      calendarApi.checkBlock.mockResolvedValue(undefined);
+      render(<CalendarModule />);
+      await block();
+      await waitFor(() => expect(calendarApi.replan).toHaveBeenCalled(), { timeout: 3000 });
+      const before = calendarApi.replan.mock.calls.length;
+      await userEvent.click(screen.getByRole("checkbox", { name: "Done: Study, 18:00" }));
+      expect(calendarApi.checkBlock).toHaveBeenCalledWith("2026-10-11", study, true);
+      await waitFor(() => expect(calendarApi.replan.mock.calls.length).toBeGreaterThan(before), { timeout: 3000 });
+    });
+
+    it("makes a block more important", async () => {
+      calendarApi.setImportance.mockResolvedValue(undefined);
+      render(<CalendarModule />);
+      await userEvent.click(await block());
+      await userEvent.selectOptions(screen.getByLabelText("When time runs short"), "high");
+      expect(calendarApi.setImportance).toHaveBeenCalledWith("b1", "high");
+    });
+
+    it("changes or removes an extra block that makes up for a missed one", async () => {
+      const extra = { ...study, block_id: null, override_id: "x1", source_day: "2026-10-10" };
+      calendarApi.planDays.mockResolvedValue([{ ...planDay, blocks: [extra] }]);
+      calendarApi.deleteExtra.mockResolvedValue(undefined);
+      calendarApi.moveExtra.mockResolvedValue(undefined);
+      render(<CalendarModule />);
+      await userEvent.click(await block());
+      const panel = screen.getByRole("complementary", { name: "Plan block" });
+      expect(within(panel).getByText(/instead of Sat 10 Oct/)).toBeInTheDocument();
+      expect(within(panel).queryByRole("button", { name: /^Every/ })).not.toBeInTheDocument();
+      await userEvent.click(within(panel).getByRole("button", { name: "Save time" }));
+      expect(calendarApi.moveExtra).toHaveBeenCalledWith("x1", { start_min: 1080, end_min: 1140 });
+      await userEvent.click(within(panel).getByRole("button", { name: "Leave out this day" }));
+      expect(calendarApi.deleteExtra).toHaveBeenCalledWith("x1");
     });
 
     it("keeps the calendar when the plan can't be loaded", async () => {

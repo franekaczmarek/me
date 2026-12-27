@@ -22,7 +22,7 @@ const todoApi = vi.hoisted(() => ({
 vi.mock("@/lib/tasks/todo/api", () => ({ todoApi, localToday: () => "2026-03-04" }));
 const household = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("@/lib/useHousehold", () => ({ useHousehold: () => household.current, resetHouseholdCache: () => {} }));
-const calendarApi = vi.hoisted(() => ({ suggest: vi.fn(), applySuggestions: vi.fn(), setDayOff: vi.fn(), sickProposal: vi.fn(), taskSlots: vi.fn() }));
+const calendarApi = vi.hoisted(() => ({ suggest: vi.fn(), applySuggestions: vi.fn(), setDayOff: vi.fn(), sickProposal: vi.fn(), taskSlots: vi.fn(), replan: vi.fn() }));
 vi.mock("@/lib/tasks/calendar/api", () => ({ calendarApi }));
 
 const TODAY = "2026-03-04";
@@ -76,6 +76,7 @@ const feed: DaysFeed = {
 const card = (name: RegExp) => screen.getByRole("region", { name });
 
 beforeEach(() => {
+  calendarApi.replan.mockReset().mockResolvedValue({ auto: true, changed: false, groups: [], unplaced: [] });
   todoApi.days.mockResolvedValue(feed);
   todoApi.routines.mockResolvedValue([]);
   todoApi.dailies.mockResolvedValue({ today: TODAY, items: [] });
@@ -365,5 +366,16 @@ describe("TodoModule", () => {
     expect(await screen.findByText("17:30")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Schedule tasks" }));
     expect(await screen.findByText(/Make a week plan in the calendar first/)).toBeInTheDocument();
+  });
+
+  it("loads the feed again when the plan moved something", async () => {
+    calendarApi.replan.mockResolvedValueOnce({
+      auto: true, changed: true, unplaced: [],
+      groups: [{ id: "g", changes: [{ kind: "task", title: "Call", from_day: TODAY, from_min: 600, to_day: TODAY, to_min: 1080, reason: "Not done in time" }] }],
+    });
+    render(<TodoModule />);
+    const updates = await screen.findByRole("region", { name: "Plan updated" }, { timeout: 3000 });
+    expect(within(updates).getByText(/10:00 → 18:00/)).toBeInTheDocument();
+    await waitFor(() => expect(todoApi.days).toHaveBeenCalledWith(false));
   });
 });

@@ -1,6 +1,6 @@
 // Backend calls for the calendar: events, side-card summary, work schedule and days off.
 import { api } from "@/lib/api";
-import type { Bill, CalendarEvent, EventInput, EventParseResult, Occurrence, PlanDay, PlanInput, PlanPreview, SickProposal, SlotProposal, Suggestion, SuggestResult, Summary, TaskSlot, WeekPlan } from "./types";
+import type { Bill, CalendarEvent, DayBlock, EventInput, EventParseResult, Importance, Occurrence, PlanDay, PlanInput, PlanPreview, Priorities, Replanned, SickProposal, SlotProposal, Suggestion, SuggestResult, Summary, TaskSlot, WeekPlan } from "./types";
 
 export type WorkSchedule = {
   /** ISO weekdays, 1 = Monday … 7 = Sunday. */
@@ -52,11 +52,29 @@ export const calendarApi = {
   deletePlan: (id: string) => api<void>(`/calendar/plans/${id}`, { method: "DELETE" }),
   /** Blocks and time left of the days in [start, end] that have a plan. */
   planDays: (start: string, end: string) => api<PlanDay[]>(`/calendar/plan-days?start=${start}&end=${end}`),
-  moveBlock: (id: string, times: { start_min: number; end_min: number }) => api<void>(`/calendar/plan-blocks/${id}`, json("PUT", times)),
+  /** Another time every week; `day` = a day it is on, so that the way to and from work moves along. */
+  moveBlock: (id: string, day: string, times: { start_min: number; end_min: number }) =>
+    api<void>(`/calendar/plan-blocks/${id}?day=${day}`, json("PUT", times)),
   /** Another time on one day only; null leaves the block out that day. */
   changeBlockOn: (id: string, day: string, time: { start_min: number; end_min: number } | null) =>
     api<void>(`/calendar/plan-blocks/${id}/days/${day}`, json("PUT", { time })),
   restoreBlockOn: (id: string, day: string) => api<void>(`/calendar/plan-blocks/${id}/days/${day}`, { method: "DELETE" }),
+
+  /** Ticks a block of a day (or an extra one) off, or takes the tick back. */
+  checkBlock: (day: string, block: DayBlock, done: boolean) =>
+    api<void>(block.block_id ? `/calendar/plan-blocks/${block.block_id}/days/${day}/done` : `/calendar/plan-extras/${block.override_id}/done`, {
+      method: done ? "PUT" : "DELETE",
+    }),
+  setImportance: (id: string, importance: Importance) => api<void>(`/calendar/plan-blocks/${id}/importance`, json("PUT", { importance })),
+  moveExtra: (id: string, times: { start_min: number; end_min: number }) => api<void>(`/calendar/plan-extras/${id}`, json("PUT", times)),
+  deleteExtra: (id: string) => api<void>(`/calendar/plan-extras/${id}`, { method: "DELETE" }),
+
+  /** Finds another place for what wasn't done or was pushed out, and saves it; `now` = local "HH:MM". */
+  replan: (today: string, now: string) => api<Replanned>("/calendar/replan", json("POST", { today, now })),
+  undoReplan: (group: string) => api<{ restored: number }>(`/calendar/replan/${group}/undo`, { method: "POST" }),
+  seenReplan: () => api<void>("/calendar/replan/seen", { method: "POST" }),
+  priorities: () => api<Priorities>("/calendar/priorities"),
+  savePriorities: (p: Priorities, today: string, now: string) => api<Priorities>("/calendar/priorities", json("PUT", { ...p, today, now })),
 
   /** Hours for tasks that have none, in the plan's chores time; `now` = local "HH:MM". Saves nothing. */
   taskSlots: (today: string, now: string) => api<SlotProposal>("/calendar/task-slots", json("POST", { today, now })),

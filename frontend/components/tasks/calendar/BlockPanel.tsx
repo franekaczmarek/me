@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { meta, primary, secondary, sectionTitle } from "@/components/styles";
 import { Message } from "@/components/ui";
-import { longDay } from "@/lib/tasks/calendar/format";
+import { longDay, shortDay } from "@/lib/tasks/calendar/format";
 import { minutesOf, timeOf } from "@/lib/tasks/calendar/grid";
-import { KINDS, LONG_WEEKDAYS } from "@/lib/tasks/calendar/plan";
-import type { DayBlock } from "@/lib/tasks/calendar/types";
+import { KINDS, LONG_WEEKDAYS, RANKED, TICKED } from "@/lib/tasks/calendar/plan";
+import type { DayBlock, Importance } from "@/lib/tasks/calendar/types";
 import { formatMinutes, parseDay } from "@/lib/tasks/todo/format";
 
 export type BlockTimes = { start_min: number; end_min: number };
@@ -20,11 +20,13 @@ type Props = {
   onEveryWeek: (times: BlockTimes) => Promise<void>;
   /** Back to the usual time. */
   onRestore: () => Promise<void>;
+  onCheck: (done: boolean) => Promise<void>;
+  onImportance: (importance: Importance) => Promise<void>;
   onClose: () => void;
 };
 
 /** A block of the week plan: change it on this day or every week. */
-export function BlockPanel({ day, block, onDay, onEveryWeek, onRestore, onClose }: Props) {
+export function BlockPanel({ day, block, onDay, onEveryWeek, onRestore, onCheck, onImportance, onClose }: Props) {
   const [start, setStart] = useState(timeOf(block.start_min));
   const [end, setEnd] = useState(block.end_min === 1440 ? "00:00" : timeOf(block.end_min));
   const [busy, setBusy] = useState(false);
@@ -58,13 +60,19 @@ export function BlockPanel({ day, block, onDay, onEveryWeek, onRestore, onClose 
           <h2 className={`break-words ${sectionTitle}`}>{block.title}</h2>
           <p className={meta}>
             {KINDS[block.kind].label} · {longDay(day)} · {formatMinutes(block.end_min - block.start_min)}
-            {block.override_id && " · changed on this day"}
+            {block.block_id && block.override_id && " · changed on this day"}
+            {block.source_day && ` · instead of ${shortDay(block.source_day)}`}
           </p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-lg text-lg text-[#6e6e73] hover:bg-[#f4f4f6] dark:hover:bg-zinc-800">
           ×
         </button>
       </header>
+      {TICKED.includes(block.kind) && (
+        <button type="button" role="checkbox" aria-checked={!!block.done} disabled={busy} onClick={() => run(() => onCheck(!block.done))} className={`${block.done ? secondary : primary} self-start`}>
+          {block.done ? "✓ Done" : "Mark as done"}
+        </button>
+      )}
       <div className="flex items-center gap-2 text-sm text-stone-700 dark:text-zinc-300">
         <input type="time" aria-label="Starts at" value={start} onChange={(e) => setStart(e.target.value)} className={field} />
         –
@@ -72,21 +80,33 @@ export function BlockPanel({ day, block, onDay, onEveryWeek, onRestore, onClose 
       </div>
       {error && <Message kind="error">{error}</Message>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} onClick={() => save(onDay)} className={primary}>
-          Only this day
+        <button type="button" disabled={busy} onClick={() => save(onDay)} className={secondary}>
+          {block.block_id ? "Only this day" : "Save time"}
         </button>
-        <button type="button" disabled={busy} onClick={() => save(onEveryWeek)} className={secondary}>
-          Every {weekday}
-        </button>
+        {block.block_id && (
+          <button type="button" disabled={busy} onClick={() => save(onEveryWeek)} className={secondary}>
+            Every {weekday}
+          </button>
+        )}
         <button type="button" disabled={busy} onClick={() => run(() => onDay(null))} className={secondary}>
           Leave out this day
         </button>
-        {block.override_id && (
+        {block.block_id && block.override_id && (
           <button type="button" disabled={busy} onClick={() => run(onRestore)} className={secondary}>
             Back to the usual time
           </button>
         )}
       </div>
+      {block.block_id && RANKED.includes(block.kind) && (
+        <label className="flex flex-col gap-1 text-sm text-stone-700 dark:text-zinc-300">
+          When time runs short
+          <select value={block.importance ?? "normal"} disabled={busy} onChange={(e) => run(() => onImportance(e.target.value as Importance))} className={field}>
+            <option value="high">Keep it before everything else</option>
+            <option value="normal">Follow the priorities</option>
+            <option value="low">It gives way first</option>
+          </select>
+        </label>
+      )}
     </>
   );
 }
