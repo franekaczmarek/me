@@ -303,3 +303,42 @@ test("undone tasks stay on their past day, count on that day when ticked off, an
     await db.delete("todo_routines", routine.id);
   }
 });
+
+test("daily things are ticked off and counted apart from the tasks", async ({ page, request }) => {
+  await logIn(page);
+  const api = await apiClient(page, request);
+  const name = `e2e-${Date.now()} water`;
+  const stats = async () => (await api.get(`/todo/stats?today=${localDay()}`)).json();
+  const before = await stats();
+
+  try {
+    await page.goto("/tasks/todo");
+    const daily = page.getByRole("region", { name: "Daily", exact: true });
+    // The form is open right away only while the card is empty.
+    await expect(daily).toHaveAttribute("aria-busy", "false");
+    const edit = daily.getByRole("button", { name: "Edit daily things" });
+    if (await edit.isVisible()) await edit.click();
+    await daily.getByLabel("Name").fill(name);
+    await daily.getByRole("button", { name: "Add", exact: true }).click();
+    const finish = daily.getByRole("button", { name: "Finish editing daily things" });
+    await expect(daily.getByText(name).first()).toBeVisible();
+    if (await finish.isVisible()) await finish.click();
+
+    const saved = page.waitForResponse((r) => r.url().includes("/checks/") && r.request().method() === "PUT");
+    await daily.getByRole("checkbox", { name }).click();
+    await expect(daily.getByRole("checkbox", { name })).toBeChecked();
+    expect((await saved).status()).toBe(204);
+    await page.reload();
+    await expect(daily.getByRole("checkbox", { name })).toBeChecked();
+    await expect(daily.getByRole("group", { name: "Last 7 days" }).getByRole("listitem", { name })).toContainText("1-day streak · 100%");
+    expect(await stats()).toEqual(before);
+
+    await daily.getByRole("button", { name: "Edit daily things" }).click();
+    await daily.getByRole("button", { name: `Delete ${name}` }).click();
+    await daily.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(daily.getByText(name)).toHaveCount(0);
+  } finally {
+    const { items } = await (await api.get(`/todo/dailies?today=${localDay()}`)).json();
+    for (const d of items.filter((d: { title: string }) => d.title === name)) await api.delete(`/todo/dailies/${d.id}`);
+  }
+});

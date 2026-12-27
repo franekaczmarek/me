@@ -6,6 +6,7 @@ import { todoApi } from "@/lib/tasks/todo/api";
 import { completionTime, withMove, withStatus } from "@/lib/tasks/todo/feed";
 import type { DaysFeed, Task, TaskInput } from "@/lib/tasks/todo/types";
 import { DayCard } from "./DayCard";
+import { DailyCard } from "./DailyCard";
 import { DragProvider, DropZone, INBOX } from "./dnd";
 import { SuggestDialog } from "@/components/tasks/calendar/SuggestDialog";
 import { PlanDialog } from "./PlanDialog";
@@ -222,6 +223,7 @@ export function TodoModule() {
             </aside>
           ) : null}
 
+          <DailyCard />
           <StatsCard version={version} />
           {household && <LeaderboardCard version={version} />}
 

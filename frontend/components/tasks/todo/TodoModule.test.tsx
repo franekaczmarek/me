@@ -17,6 +17,7 @@ const todoApi = vi.hoisted(() => ({
   leaderboard: vi.fn(),
   routines: vi.fn(),
   parse: vi.fn(),
+  dailies: vi.fn(),
 }));
 vi.mock("@/lib/tasks/todo/api", () => ({ todoApi, localToday: () => "2026-03-04" }));
 const household = vi.hoisted(() => ({ current: null as unknown }));
@@ -77,6 +78,7 @@ const card = (name: RegExp) => screen.getByRole("region", { name });
 beforeEach(() => {
   todoApi.days.mockResolvedValue(feed);
   todoApi.routines.mockResolvedValue([]);
+  todoApi.dailies.mockResolvedValue({ today: TODAY, items: [] });
   todoApi.stats.mockResolvedValue({
     days: 30, done: 0, on_time: 0, late: 0, overdue: 0, missed: 0,
     on_time_rate: null, avg_postponed: null, streak: 0, last_week: [],

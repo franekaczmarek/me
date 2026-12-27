@@ -147,3 +147,18 @@ export type LeaderboardPerson = {
 };
 
 export type Leaderboard = { period: LeaderboardPeriod; start: string; end: string; people: LeaderboardPerson[] };
+
+/** A tiny everyday thing or habit, with its own statistics (never a task). */
+export type Daily = {
+  id: string;
+  title: string;
+  /** ISO weekdays it is due on, 1 = Monday. */
+  weekdays: number[];
+  starts_on: string;
+  /** The last 7 days, oldest first; the last one is today. "off" = not due that day. */
+  week: { date: string; status: "done" | "open" | "off" }[];
+  streak: number;
+  rate: number | null;
+};
+export type Dailies = { today: string; items: Daily[] };
+export type DailyInput = { title: string; weekdays: number[] };

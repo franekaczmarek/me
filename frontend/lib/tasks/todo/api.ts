@@ -1,7 +1,7 @@
 // Backend calls used by the to-do module.
 import { api } from "@/lib/api";
 import { isoDay } from "@/lib/dates";
-import type { DaysFeed, ParseResult, PlanChange, Proposal, Routine, RoutineInput, Stats, Task, TaskInput, Leaderboard, LeaderboardPeriod } from "./types";
+import type { Dailies, DailyInput, DaysFeed, ParseResult, PlanChange, Proposal, Routine, RoutineInput, Stats, Task, TaskInput, Leaderboard, LeaderboardPeriod } from "./types";
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
@@ -45,4 +45,12 @@ export const todoApi = {
   updateRoutine: (id: string, input: Partial<RoutineInput> & { active?: boolean }) =>
     api<Routine>(`/todo/routines/${id}?today=${localToday()}`, json("PATCH", input)),
   deleteRoutine: (id: string) => api<void>(`/todo/routines/${id}?today=${localToday()}`, { method: "DELETE" }),
+
+  dailies: () => api<Dailies>(`/todo/dailies?today=${localToday()}`),
+  createDaily: (input: DailyInput) => api<unknown>(`/todo/dailies?today=${localToday()}`, json("POST", input)),
+  updateDaily: (id: string, input: DailyInput) => api<unknown>(`/todo/dailies/${id}`, json("PATCH", input)),
+  deleteDaily: (id: string) => api<void>(`/todo/dailies/${id}`, { method: "DELETE" }),
+  /** Ticks a daily thing off on `day` (one of the last 7 days), or takes the tick back. */
+  checkDaily: (id: string, day: string, done: boolean) =>
+    api<void>(`/todo/dailies/${id}/checks/${day}?today=${localToday()}`, { method: done ? "PUT" : "DELETE" }),
 };
