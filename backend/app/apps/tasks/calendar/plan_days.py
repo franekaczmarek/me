@@ -25,6 +25,8 @@ class Block:
     importance: Importance = "normal"
     #: Days it was ticked off on.
     done_on: frozenset[date] = frozenset()
+    #: Names it within its weekday, whatever its times (see `plan_layout`).
+    key: str = ""
 
 
 @dataclass(frozen=True)

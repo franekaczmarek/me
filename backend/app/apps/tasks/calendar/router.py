@@ -148,9 +148,13 @@ def load_events(db: Supabase, start: date, end: date) -> list[Event]:
 
 def load_occurrences(db: Supabase, start: date, end: date) -> list[Occurrence]:
     """All event occurrences overlapping [start, end]; all-day first on each day, then by time."""
+    return expand(load_events(db, start, end), start, end)
+
+
+def expand(events: list[Event], start: date, end: date) -> list[Occurrence]:
     found = [
         to_occurrence(event, span)
-        for event in load_events(db, start, end)
+        for event in events
         for span in occurrences(event.span(), start, end)
     ]
     return sorted(found, key=lambda o: (o.start_date, not o.all_day, o.start_time or time(), o.title))

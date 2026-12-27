@@ -10,7 +10,8 @@ from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from app.apps.tasks.calendar.absences import load_days_off
-from app.apps.tasks.calendar.events import busy_intervals
+from app.apps.tasks.calendar.capacity import DayOff
+from app.apps.tasks.calendar.events import EventSpan, busy_intervals
 from app.apps.tasks.calendar.plan_days import (
     Block,
     Override,
@@ -221,6 +222,7 @@ def to_plan(row: dict[str, Any]) -> Plan:
             Block(
                 b["id"], b["weekday"], b["kind"], b["title"], b["start_min"], b["end_min"], b["fixed"],
                 b.get("importance", "normal"), frozenset(date.fromisoformat(c["day"]) for c in b.get("checks") or []),
+                b.get("key", ""),
             )
             for b in row["blocks"]
         ),
@@ -243,7 +245,7 @@ def load_plans(db: Supabase, start: date, end: date) -> list[Plan]:
         PLANS,
         params={
             "select": (
-                f"id,starts_on,ends_on,blocks:{BLOCKS}(id,weekday,kind,title,start_min,end_min,fixed,importance,checks:{CHECKS}(day)),"
+                f"id,starts_on,ends_on,blocks:{BLOCKS}(id,weekday,key,kind,title,start_min,end_min,fixed,importance,checks:{CHECKS}(day)),"
                 f"overrides:{OVERRIDES}(id,day,block_id,start_min,end_min,kind,title,source_block_id,source_day,checks:{CHECKS}(id))"
             ),
             "starts_on": f"lte.{end}",
@@ -364,7 +366,10 @@ def list_plan_days(start: date, end: date, db: SupabaseDep) -> list[PlanDay]:
         lambda: load_days_off(db, start, end),
         lambda: load_occurrences(db, start, end),
     )
-    spans = [o.span() for o in events]
+    return build_days(plans, days_off, [o.span() for o in events], start, end)
+
+
+def build_days(plans: list[Plan], days_off: list[DayOff], spans: list[EventSpan], start: date, end: date) -> list[PlanDay]:
     out = []
     for n in range((end - start).days + 1):
         day = start + timedelta(days=n)
