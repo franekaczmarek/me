@@ -168,3 +168,11 @@ def test_shared_tasks_show_but_only_mine_fill_the_day() -> None:
     days, _ = build_days(tasks, TODAY, DEFAULT_SCHEDULE, [], me=ME)
     assert days[0].planned_min == 50
     assert {t.title for t in days[0].tasks} == {"Mine", "For me", "For anyone", "For partner"}
+
+
+def test_a_day_says_why_it_is_off() -> None:
+    days, _ = build([], [DayOff(TODAY, TODAY, "Flu", "sick")])
+    today = next(d for d in days if d.is_today)
+    assert today.day_off is not None and (today.day_off.kind, today.day_off.label) == ("sick", "Flu")
+    assert (today.is_work_day, today.capacity_min) == (False, 0)
+    assert all(d.day_off is None for d in days if not d.is_today)

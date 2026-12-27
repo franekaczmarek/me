@@ -2,9 +2,9 @@
 
 from datetime import date, timedelta
 
-from app.apps.tasks.calendar.capacity import DayOff, WorkSchedule, capacity_minutes, event_minutes, is_work_day
+from app.apps.tasks.calendar.capacity import DayOff, WorkSchedule, capacity_minutes, day_off_on, event_minutes, is_work_day
 from app.apps.tasks.calendar.schemas import Occurrence
-from app.apps.tasks.todo.schemas import Day, EventChip, Task, counts_for
+from app.apps.tasks.todo.schemas import Day, DayOffInfo, EventChip, Task, counts_for
 
 #: Always shown after today.
 WEEK_AHEAD = 6
@@ -77,6 +77,7 @@ def build_days(
             is_today=day == today,
             is_overdue=day < today,
             is_work_day=is_work_day(day, schedule, days_off),
+            day_off=DayOffInfo(kind=off.kind, label=off.label) if (off := day_off_on(day, days_off)) else None,
             capacity_min=capacity_minutes(day, schedule, days_off),
             planned_min=sum(t.duration_min or 0 for t in by_day.get(day, []) if me is None or counts_for(t, me)),
             event_min=event_minutes(day, [o.span() for o in _on(events, day)], schedule, days_off),

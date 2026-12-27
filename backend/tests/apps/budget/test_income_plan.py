@@ -1,11 +1,15 @@
 from datetime import date
 from decimal import Decimal as D
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.apps.budget.income_plan import ItemIn, actual_pay, build_plan, contribution_amount, pay_categories
+from app.apps.budget.income_plan import ItemIn, absences_of, actual_pay, build_plan, contribution_amount, on_absences_changed, pay_categories
+from app.apps.budget.payroll import Absence
+from app.apps.tasks.public import Absence as Leave
+from app.core.supabase import Supabase
 from tests.conftest import make_token
 from tests.fake_supabase import FakeSupabase
 
@@ -85,6 +89,7 @@ def test_get_reads_the_plan_and_my_private_budget(api: TestClient, fake_db: Fake
                          "ppk_employer_pct": 1.5, "income_category_ids": [], "buffer_account_id": None, "items": [SALARY], "absences": []}])
     fake_db.reply(body=[{"id": LEDGER, "name": "Mine", "currency": "PLN", "household_id": None, "owner_id": LEDGER}])
     fake_db.reply(body=[])  # contributions
+    fake_db.reply(body=[])  # leave in the calendar
     fake_db.reply(body=[{"id": "s", "parent_id": None, "name": "Salary", "kind": "income", "ledger_id": LEDGER, "color": "#000",
                          "archived": False, "position": 0}])
     fake_db.reply(body=[{"date": "2027-01-10", "amount": 7000}])
@@ -93,7 +98,7 @@ def test_get_reads_the_plan_and_my_private_budget(api: TestClient, fake_db: Fake
     body = response.json()
     assert body["months"][0]["actual"] == "7000.00"
     assert body["months"][1]["net"] == "7147.39"
-    assert "category_id=in.%28s%29" in str(fake_db.requests[4].url)
+    assert "category_id=in.%28s%29" in str(fake_db.requests[5].url)
 
 
 def test_contributions_only_go_to_shared_budgets(api: TestClient, fake_db: FakeSupabase) -> None:
@@ -108,3 +113,45 @@ def test_bad_settings_are_refused(api: TestClient, fake_db: FakeSupabase) -> Non
     response = api.put("/budget/income-plans/2027", json={"income_category_ids": ["55555555-5555-5555-5555-555555555555"]})
     assert response.status_code == 422
     assert "income categories" in response.json()["detail"]
+
+
+def leave(start: date, end: date, kind: str) -> Leave:
+    return Leave(id="99999999-9999-9999-9999-999999999999", start=start, end=end, kind=kind, label="")
+
+
+def test_calendar_leave_counts_sick_calendar_days_and_unpaid_working_days() -> None:
+    found = [
+        leave(date(2026, 12, 30), date(2027, 1, 4), "sick"),  # 1–4 January, weekend included
+        leave(date(2027, 1, 4), date(2027, 1, 10), "unpaid"),  # the 4th is sick, the 6th a holiday, then a weekend
+        leave(date(2027, 2, 1), date(2027, 2, 5), "day_off"),  # paid leave changes nothing
+    ]
+    assert absences_of(found, 2027) == [Absence(1, "sick", 4), Absence(1, "unpaid", 3)]
+
+
+def test_calendar_leave_lowers_the_pay_next_to_older_entries() -> None:
+    plan = {"id": "p", "year": 2027, "pit2": True, "kup_raised": False, "ppk": False, "ppk_employee_pct": 2, "ppk_employer_pct": 1.5,
+            "income_category_ids": [], "buffer_account_id": None, "items": [SALARY], "absences": [{"month": 3, "kind": "sick", "days": 2}]}
+    out = build_plan(2027, date(2026, 12, 22), plan, [], [], None, [leave(date(2027, 3, 1), date(2027, 3, 1), "sick"),
+                                                                    leave(date(2027, 4, 1), date(2027, 4, 1), "day_off")])
+    assert out.months[2].gross == D("9000.00")  # 3 sick days of 30
+    assert [a.days for a in out.absences] == [2]
+    assert [(a.start_date, a.kind) for a in out.days_off] == [(date(2027, 3, 1), "sick")]
+
+
+def test_leave_added_in_budget_goes_to_the_calendar(api: TestClient, fake_db: FakeSupabase) -> None:
+    fake_db.reply(201, [{"id": LEDGER}])
+    body = {"start_date": "2027-03-01", "end_date": "2027-03-03", "kind": "sick"}
+    assert api.post("/budget/income-plans/2027/days-off", json=body).status_code == 201
+    assert fake_db.requests[0].url.path == "/rest/v1/calendar_days_off"
+    bad = body | {"end_date": "2027-02-01"}
+    assert api.post("/budget/income-plans/2027/days-off", json=bad).status_code == 422
+    assert api.post("/budget/income-plans/2027/days-off", json=body | {"kind": "day_off"}).status_code == 422
+    assert api.delete(f"/budget/income-plans/2027/days-off/{LEDGER}").status_code == 404
+
+
+def test_leave_changes_nothing_in_years_without_a_plan(fake_db: FakeSupabase) -> None:
+    http = httpx.Client(base_url="https://db.test", transport=httpx.MockTransport(fake_db.handle))
+    on_absences_changed(Supabase(http, "token", LEDGER), date(2026, 12, 30), date(2027, 1, 4))
+    [request] = fake_db.requests
+    assert request.method == "GET"
+    assert request.url.params["and"] == "(year.gte.2026,year.lte.2027)"

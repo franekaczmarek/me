@@ -8,7 +8,9 @@ from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from app.apps.life.public import TimelineEntry, delete_timeline_entry, save_timeline_entry
-from app.apps.tasks.calendar.capacity import DEFAULT_SCHEDULE, DayOff, WorkSchedule
+from app.apps.tasks.calendar import absences
+from app.apps.tasks.calendar.absences import DAY_OFF_COLUMNS, DAYS_OFF
+from app.apps.tasks.calendar.capacity import DEFAULT_SCHEDULE, AbsenceKind, WorkSchedule
 from app.apps.tasks.calendar.events import occurrences
 from app.apps.tasks.calendar.schemas import EVENT_COLUMNS, Event, EventIn, Occurrence, to_occurrence
 from app.core.supabase import Supabase, SupabaseDep, one_or_404
@@ -16,10 +18,8 @@ from app.core.supabase import Supabase, SupabaseDep, one_or_404
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 
 SCHEDULE = "calendar_work_schedule"
-DAYS_OFF = "calendar_days_off"
 EVENTS = "calendar_events"
 SCHEDULE_COLUMNS = "work_days,work_start,work_end,task_minutes_workday,task_minutes_day_off"
-DAY_OFF_COLUMNS = "id,start_date,end_date,label"
 
 Minutes = Annotated[int, Field(ge=0, le=1440)]
 
@@ -55,6 +55,7 @@ class DayOffCreate(BaseModel):
     start_date: date
     end_date: date
     label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = ""
+    kind: AbsenceKind = "day_off"
 
     @model_validator(mode="after")
     def _ordered(self) -> Self:
@@ -67,22 +68,17 @@ class DayOffOut(DayOffCreate):
     id: UUID
 
 
+class DayKind(BaseModel):
+    #: null = a normal day again.
+    kind: AbsenceKind | None
+
+
 # --- shared loaders (also used by the to-do module) -------------------------------
 
 
 def load_schedule(db: Supabase) -> Schedule:
     rows = db.rest("GET", SCHEDULE, params={"select": SCHEDULE_COLUMNS})
     return Schedule(**rows[0]) if rows else DEFAULT
-
-
-def load_days_off(db: Supabase, start: date, end: date) -> list[DayOff]:
-    """Days off overlapping [start, end]."""
-    rows = db.rest(
-        "GET",
-        DAYS_OFF,
-        params={"select": DAY_OFF_COLUMNS, "start_date": f"lte.{end}", "end_date": f"gte.{start}"},
-    )
-    return [DayOff(date.fromisoformat(r["start_date"]), date.fromisoformat(r["end_date"]), r["label"]) for r in rows]
 
 
 # --- routes -------------------------------------------------------------------------
@@ -113,12 +109,19 @@ def list_days_off(db: SupabaseDep) -> Any:
 
 @router.post("/days-off", response_model=DayOffOut, status_code=status.HTTP_201_CREATED)
 def create_day_off(body: DayOffCreate, db: SupabaseDep) -> Any:
-    return db.rest("POST", DAYS_OFF, params={"select": DAY_OFF_COLUMNS}, json=body.model_dump(mode="json"))[0]
+    return absences.add(db, body.start_date, body.end_date, body.kind, body.label)
 
 
 @router.delete("/days-off/{day_off_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_day_off(day_off_id: UUID, db: SupabaseDep) -> Response:
-    one_or_404(db.rest("DELETE", DAYS_OFF, params={"id": f"eq.{day_off_id}", "select": "id"}), "Day off")
+    absences.remove(db, day_off_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/days/{day}/off", status_code=status.HTTP_204_NO_CONTENT)
+def set_day_off(day: date, body: DayKind, db: SupabaseDep) -> Response:
+    """Makes a single day off, or a normal day again; a longer absence keeps its other days."""
+    absences.set_day(db, day, body.kind)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

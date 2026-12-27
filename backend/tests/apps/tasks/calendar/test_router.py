@@ -66,17 +66,17 @@ def test_invalid_schedules(api: TestClient, fake_db: FakeSupabase, change: dict)
 
 
 def test_days_off(api: TestClient, fake_db: FakeSupabase) -> None:
-    row = {"id": DAY_OFF_ID, "start_date": "2026-08-01", "end_date": "2026-08-14", "label": "Vacation"}
+    row = {"id": DAY_OFF_ID, "start_date": "2026-08-01", "end_date": "2026-08-14", "label": "Vacation", "kind": "day_off"}
     fake_db.reply(201, [row])
     response = api.post("/calendar/days-off", json={"start_date": "2026-08-01", "end_date": "2026-08-14", "label": " Vacation "})
     assert response.status_code == 201
-    assert fake_db.last_json == {"start_date": "2026-08-01", "end_date": "2026-08-14", "label": "Vacation"}
+    assert fake_db.last_json == {"start_date": "2026-08-01", "end_date": "2026-08-14", "label": "Vacation", "kind": "day_off"}
 
     fake_db.reply(200, [row])
     assert api.get("/calendar/days-off").json() == [row]
     assert fake_db.last.url.params["order"] == "start_date.asc"
 
-    fake_db.reply(200, [{"id": DAY_OFF_ID}])
+    fake_db.reply(200, [row])
     assert api.delete(f"/calendar/days-off/{DAY_OFF_ID}").status_code == 204
     assert api.delete(f"/calendar/days-off/{DAY_OFF_ID}").status_code == 404
 

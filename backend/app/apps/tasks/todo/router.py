@@ -7,7 +7,8 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel
 
-from app.apps.tasks.calendar.router import MAX_RANGE_DAYS, load_days_off, load_occurrences, load_schedule
+from app.apps.tasks.calendar.absences import load_days_off
+from app.apps.tasks.calendar.router import MAX_RANGE_DAYS, load_occurrences, load_schedule
 from app.core.supabase import Supabase, SupabaseDep, one_or_404, parallel
 from app.ecosystem.events import emit_safely
 from app.apps.tasks.todo.days import build_days, missed_before, window_end

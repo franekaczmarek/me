@@ -3,6 +3,7 @@
 A linked task carries `source_app` + `source_ref` (e.g. "budget" + a bill occurrence id), so the
 app can find, update or remove it later. Events Tasks sends (see `app.ecosystem.events`):
 - "task.completed" / "task.reopened" (db, task: the task row, incl. source_app/source_ref)
+- "calendar.absences_changed" (db, start, end) when leave or sick days were added or removed
 - "todo.feed_sync" (db, today) when the to-do list loads, so apps can top up their reminders.
 """
 
@@ -11,6 +12,8 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
+from app.apps.tasks.calendar import absences
+from app.apps.tasks.calendar.capacity import AbsenceKind
 from app.core.supabase import Supabase
 
 TASKS = "todo_tasks"
@@ -80,3 +83,38 @@ def set_linked_task_done(db: Supabase, source_app: str, ref: str, done: bool, da
         json=changes,
         prefer="return=minimal",
     )
+
+
+# --- absences -------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Absence:
+    """Leave or sick days entered in the calendar (all days inclusive)."""
+
+    id: str
+    start: date
+    end: date
+    kind: AbsenceKind
+    label: str
+
+
+def read_absences(db: Supabase, start: date, end: date) -> list[Absence]:
+    """Absences overlapping [start, end], first ones first."""
+    return [
+        Absence(r["id"], date.fromisoformat(r["start_date"]), date.fromisoformat(r["end_date"]), r["kind"], r["label"])
+        for r in absences.read_rows(db, start, end)
+    ]
+
+
+def absence_kinds(found: list[Absence], start: date, end: date) -> dict[date, AbsenceKind]:
+    """The kind of each day off in [start, end]; overlapping absences count once."""
+    return absences.kind_by_day([absences.DayOff(a.start, a.end, a.label, a.kind) for a in found], start, end)
+
+
+def add_absence(db: Supabase, start: date, end: date, kind: AbsenceKind, label: str = "") -> None:
+    absences.add(db, start, end, kind, label)
+
+
+def remove_absence(db: Supabase, absence_id: UUID) -> None:
+    absences.remove(db, absence_id)

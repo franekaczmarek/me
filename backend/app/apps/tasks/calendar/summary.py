@@ -9,7 +9,8 @@ from pydantic import BaseModel
 
 from app.apps.tasks.calendar.capacity import DayOff
 from app.apps.tasks.calendar.events import add_months, minutes_on
-from app.apps.tasks.calendar.router import load_days_off, load_occurrences
+from app.apps.tasks.calendar.absences import load_days_off
+from app.apps.tasks.calendar.router import load_occurrences
 from app.apps.tasks.calendar.schemas import Occurrence
 from app.core.supabase import Supabase, SupabaseDep, parallel
 

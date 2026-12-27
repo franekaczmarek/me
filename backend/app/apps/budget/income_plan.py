@@ -16,11 +16,13 @@ from fastapi import APIRouter, HTTPException, Path, Response, status
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.apps.budget.money import Money, to_money
-from app.apps.budget.payroll import Absence, Item, Settings, cents, forecast_year, smooth
+from app.apps.budget.payroll import Absence, Item, Settings, cents, forecast_year, holidays, smooth
 from app.apps.budget.recurring import TodayParam
 from app.apps.budget.router import ACCOUNTS, CATEGORIES, LEDGERS, TRANSACTIONS, read_ledger
 from app.apps.budget.schemas import CATEGORY_COLUMNS, LEDGER_COLUMNS
+from app.apps.tasks import public as tasks
 from app.core.supabase import Supabase, SupabaseDep, one_or_404, parallel
+from app.ecosystem.events import subscribe
 from app.ecosystem.households import rpc
 
 router = APIRouter(prefix="/budget", tags=["budget"])
@@ -86,6 +88,22 @@ class AbsenceIn(BaseModel):
     days: Annotated[int, Field(ge=0, le=31)]
 
 
+class DaysOffIn(BaseModel):
+    start_date: date
+    end_date: date
+    kind: Literal["sick", "unpaid"]
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.end_date < self.start_date:
+            raise ValueError("The last day must not be before the first one")
+        return self
+
+
+class DaysOffOut(DaysOffIn):
+    id: UUID
+
+
 class ContributionIn(BaseModel):
     #: Percent of my average net pay; null stops contributing.
     percent: Percent | None
@@ -137,7 +155,10 @@ class IncomePlan(BaseModel):
     params_year: int
     settings: IncomeSettings
     items: list[ItemOut]
+    #: Days counted per month without dates (entered before the calendar kept them).
     absences: list[AbsenceIn]
+    #: Sick and unpaid leave from the calendar.
+    days_off: list[DaysOffOut]
     months: list[PayMonth]
     gross: Money
     #: Net pay of the year: actual where known, else forecast.
@@ -182,6 +203,16 @@ def actual_pay(transactions: list[dict[str, Any]], year: int, today: date) -> di
     return {m: amount for m, amount in totals.items() if amount > 0}
 
 
+def absences_of(found: list[tasks.Absence], year: int) -> list[Absence]:
+    """Calendar leave as payroll days: sick leave in calendar days, unpaid leave in working days."""
+    free = holidays(year)
+    counts: dict[tuple[int, str], int] = {}
+    for day, kind in tasks.absence_kinds(found, date(year, 1, 1), date(year, 12, 31)).items():
+        if kind == "sick" or (kind == "unpaid" and day.weekday() < 5 and day not in free):
+            counts[day.month, kind] = counts.get((day.month, kind), 0) + 1
+    return [Absence(month=month, kind=kind, days=days) for (month, kind), days in sorted(counts.items())]
+
+
 def build_plan(
     year: int,
     today: date,
@@ -189,17 +220,19 @@ def build_plan(
     transactions: list[dict[str, Any]],
     contributions: list[dict[str, Any]],
     buffer_account: dict[str, Any] | None,
+    leave: list[tasks.Absence] | None = None,
 ) -> IncomePlan:
     settings = settings_of(plan)
     item_rows = sorted((plan or {}).get("items") or [], key=lambda r: (r.get("position", 0), r["kind"], r["from_month"]))
     absence_rows = sorted((plan or {}).get("absences") or [], key=lambda r: (r["month"], r["kind"]))
     absences = [Absence(month=a["month"], kind=a["kind"], days=a["days"]) for a in absence_rows]
+    leave = leave or []
     forecast = forecast_year(
         year,
         Settings(pit2=settings.pit2, kup_raised=settings.kup_raised, ppk=settings.ppk,
                  ppk_employee_pct=settings.ppk_employee_pct, ppk_employer_pct=settings.ppk_employer_pct),
         [item_of(r) for r in item_rows],
-        absences,
+        absences + absences_of(leave, year),
     )
     actual = actual_pay(transactions, year, today)
     smoothing = smooth([m.net for m in forecast.months], actual)
@@ -228,6 +261,7 @@ def build_plan(
         settings=settings,
         items=[ItemOut.model_validate(r) for r in item_rows],
         absences=[AbsenceIn.model_validate(a) for a in absence_rows],
+        days_off=[DaysOffOut(id=a.id, start_date=a.start, end_date=a.end, kind=a.kind) for a in leave if a.kind != "day_off"],
         months=months,
         gross=forecast.gross,
         net=sum((m.expected for m in months), ZERO),
@@ -280,7 +314,7 @@ def pay_categories(categories: list[dict[str, Any]], chosen: list[str]) -> list[
 
 
 def load(db: Supabase, year: int, today: date) -> IncomePlan:
-    plan, ledger, contributions = parallel(
+    plan, ledger, contributions, leave = parallel(
         lambda: read_plan_row(db, year),
         lambda: private_ledger(db),
         lambda: db.rest(
@@ -288,6 +322,7 @@ def load(db: Supabase, year: int, today: date) -> IncomePlan:
             CONTRIBUTIONS,
             params={"user_id": f"eq.{db.user_id}", "year": f"eq.{year}", "select": "ledger_id,percent,monthly,ledger:budget_ledgers(name)"},
         ),
+        lambda: tasks.read_absences(db, date(year, 1, 1), date(year, 12, 31)),
     )
     transactions: list[dict[str, Any]] = []
     buffer_account = None
@@ -314,7 +349,7 @@ def load(db: Supabase, year: int, today: date) -> IncomePlan:
         if accounts:
             by_id = {str(b["account_id"]): b["balance"] for b in balances}
             buffer_account = {**accounts[0], "balance": by_id.get(accounts[0]["id"], accounts[0]["opening_balance"])}
-    return build_plan(year, today, plan, transactions, contributions, buffer_account)
+    return build_plan(year, today, plan, transactions, contributions, buffer_account, leave)
 
 
 def sync_contributions(db: Supabase, out: IncomePlan) -> IncomePlan:
@@ -372,6 +407,21 @@ def item_json(body: ItemIn) -> dict[str, Any]:
     data = body.model_dump(mode="json")
     data["amount"] = f"{body.amount:.2f}"
     return data
+
+
+def on_absences_changed(db: Supabase, start: date, end: date, **_: Any) -> None:
+    """Leave changes the pay forecast, and with it what I give shared budgets (only in years I planned)."""
+    rows = db.rest(
+        "GET",
+        PLANS,
+        params={"user_id": f"eq.{db.user_id}", "and": f"(year.gte.{start.year},year.lte.{end.year})", "select": "year"},
+    )
+    for row in rows:
+        sync_contributions(db, load(db, row["year"], date.today()))
+
+
+def register() -> None:
+    subscribe("calendar.absences_changed", on_absences_changed)
 
 
 # --- routes --------------------------------------------------------------------------------------
@@ -437,6 +487,19 @@ def set_absence(year: Year, body: AbsenceIn, db: SupabaseDep, today: TodayParam 
             prefer="return=minimal,resolution=merge-duplicates",
         )
     return sync_contributions(db, load(db, year, today_or_now(today)))
+
+
+@router.post("/income-plans/{year}/days-off", response_model=IncomePlan, status_code=status.HTTP_201_CREATED)
+def add_days_off(year: Year, body: DaysOffIn, db: SupabaseDep, today: TodayParam = None) -> IncomePlan:
+    """Enters leave in the calendar, so the whole app knows about it."""
+    tasks.add_absence(db, body.start_date, body.end_date, body.kind)
+    return load(db, year, today_or_now(today))
+
+
+@router.delete("/income-plans/{year}/days-off/{absence_id}", response_model=IncomePlan)
+def remove_days_off(year: Year, absence_id: UUID, db: SupabaseDep, today: TodayParam = None) -> IncomePlan:
+    tasks.remove_absence(db, absence_id)
+    return load(db, year, today_or_now(today))
 
 
 @router.post("/income-plans/{year}/copy-from/{source}", response_model=IncomePlan)

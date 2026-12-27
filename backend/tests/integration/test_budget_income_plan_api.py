@@ -98,3 +98,37 @@ def test_partner_sees_my_contribution_but_never_my_salary(
 
     stopped = api.put(f"/budget/ledgers/{shared}/years/{YEAR}/contribution", json={"percent": None}).json()
     assert stopped["contributions"] == []
+
+
+def test_leave_in_the_calendar_changes_the_forecast_and_my_contribution(
+    api: TestClient, supa: Supa, shared: str, clean: None
+) -> None:
+    api.post(f"/budget/income-plans/{YEAR}/items", json={"kind": "salary", "amount": "10000"})
+    before = api.put(f"/budget/ledgers/{shared}/years/{YEAR}/contribution", json={"percent": 50}).json()
+
+    def stored() -> float:
+        params = {"ledger_id": f"eq.{shared}", "select": "monthly"}
+        return supa.rest("GET", "budget_contributions", params=params).json()[0]["monthly"]
+
+    # Entered in the calendar: seen in To-do and Budget.
+    first, last = f"{YEAR}-03-03", f"{YEAR}-03-07"
+    sick = api.post("/calendar/days-off", json={"start_date": first, "end_date": last, "kind": "sick"})
+    assert sick.status_code == 201, sick.text
+    plan = api.get(f"/budget/income-plans/{YEAR}").json()
+    assert plan["months"][2]["sick_pay"] != "0.00"
+    assert [d["start_date"] for d in plan["days_off"]] == [first]
+    assert stored() < float(before["contributions"][0]["monthly"])
+    today = api.get("/todo/days", params={"today": first}).json()["days"][0]
+    assert today["day_off"]["kind"] == "sick" and today["capacity_min"] == 0
+
+    # Back at work in the middle: the rest of the leave stays.
+    assert api.put(f"/calendar/days/{YEAR}-03-05/off", json={"kind": None}).status_code == 204
+    spans = [(d["start_date"][-2:], d["end_date"][-2:]) for d in api.get("/calendar/days-off").json()]
+    assert spans == [("03", "04"), ("06", "07")]
+
+    # Removed from Budget: gone from the calendar, and the pay is back.
+    for d in api.get(f"/budget/income-plans/{YEAR}").json()["days_off"]:
+        plan = api.delete(f"/budget/income-plans/{YEAR}/days-off/{d['id']}").json()
+    assert plan["average"] == before["average"]
+    assert api.get("/calendar/days-off").json() == []
+    assert stored() == float(before["contributions"][0]["monthly"])

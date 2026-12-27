@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
+from app.apps.tasks.calendar.capacity import AbsenceKind
+
 Priority = Literal["low", "normal", "high"]
 Status = Literal["open", "done", "missed"]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -120,12 +122,19 @@ class EventChip(BaseModel):
     household_id: UUID | None = None
 
 
+class DayOffInfo(BaseModel):
+    kind: AbsenceKind
+    label: str
+
+
 class Day(BaseModel):
     date: date
     is_today: bool
     #: A past day that still has undone tasks.
     is_overdue: bool
     is_work_day: bool
+    #: Leave, holiday or sickness on this day (null on a normal weekend).
+    day_off: DayOffInfo | None = None
     capacity_min: int
     planned_min: int
     #: Task time taken by calendar events (outside work hours on a work day).

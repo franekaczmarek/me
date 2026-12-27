@@ -14,7 +14,8 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.apps.tasks.calendar.capacity import DayOff, WorkSchedule, capacity_minutes, event_minutes, is_work_day
-from app.apps.tasks.calendar.router import load_days_off, load_occurrences, load_schedule
+from app.apps.tasks.calendar.absences import load_days_off
+from app.apps.tasks.calendar.router import load_occurrences, load_schedule
 from app.apps.tasks.calendar.schemas import Occurrence
 from app.core.claude import ClaudeDep, ask_structured
 from app.core.supabase import Supabase, SupabaseDep
