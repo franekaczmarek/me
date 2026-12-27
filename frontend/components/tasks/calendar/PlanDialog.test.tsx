@@ -54,7 +54,7 @@ describe("PlanDialog", () => {
     const [id, plan, shorten] = calendarApi.savePlan.mock.calls[0];
     expect([id, shorten]).toEqual([null, false]);
     expect(plan.form.items.at(-1)).toEqual({ title: "Gym", kind: "activity", minutes: 60, days: [1, 2, 3, 4, 5, 6], start: null });
-    expect(props.onSaved).toHaveBeenCalled();
+    expect(props.onSaved).toHaveBeenCalledWith(true);
     expect(props.onClose).toHaveBeenCalled();
   });
 
@@ -94,7 +94,7 @@ describe("PlanDialog", () => {
     expect(calendarApi.deletePlan).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(calendarApi.deletePlan).toHaveBeenCalledWith("p1");
-    expect(props.onSaved).toHaveBeenCalled();
+    expect(props.onSaved).toHaveBeenCalledWith(false);
   });
 
   it("explains problems without asking the server, and shows its errors", async () => {

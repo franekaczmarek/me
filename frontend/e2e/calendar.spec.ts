@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { apiClient, logIn, requireTestUser } from "./helpers";
+import { apiClient, logIn, requireTestUser, supabaseRest } from "./helpers";
 
 // The calendar on the real stack: events in the month grid and side cards, work settings that drive to-do capacity.
 test.beforeEach(() => requireTestUser());
@@ -363,6 +363,8 @@ test("a week plan: described, previewed, saved, changed on one day and followed 
   const feed = async () => (await (await api.get(`/todo/days?today=${localDay()}`)).json()).days[1];
   const mine = async () => (await (await api.get("/calendar/plans")).json()).filter((p: { name: string }) => p.name.startsWith("e2e-"));
   for (const p of await mine()) await api.delete(`/calendar/plans/${p.id}`); // left by an interrupted run
+  // A new plan makes Claude start a conversation: not the real one here.
+  await page.route("**/calendar/plan-chat", (route) => (route.request().method() === "POST" ? route.fulfill({ json: [] }) : route.continue()));
 
   try {
     await page.goto("/tasks/calendar");
@@ -457,6 +459,65 @@ test("an event pushes study later on its own, undo puts it back, and it can be t
     const now = "12:00";
     await api.put("/calendar/priorities", { ranking: ["chores", "study", "activity", "reading", "leisure"], auto: true, today: localDay(), now });
     await api.delete(`/calendar/events/${event.id}`);
+    for (const p of await mine()) await api.delete(`/calendar/plans/${p.id}`);
+  }
+});
+
+test("a proposal from the chat is previewed in the calendar, applied, and refused when out of date", async ({ page, request }) => {
+  await logIn(page);
+  const api = await apiClient(page, request);
+  const db = await supabaseRest(page, request);
+  const name = `e2e-${Date.now()} chat`;
+  const mine = async () => (await (await api.get("/calendar/plans")).json()).filter((p: { name: string }) => p.name.startsWith("e2e-"));
+  for (const p of await mine()) await api.delete(`/calendar/plans/${p.id}`);
+  await api.delete("/calendar/plan-chat");
+  const form = { sleep_start: "23:00", sleep_end: "07:00", work: [], items: [{ title: "Lunch", kind: "meal", minutes: 30, days: [1, 2, 3, 4, 5, 6, 7], start: "13:00" }], buffer_min: 10 };
+  const plan = await (await api.post("/calendar/plans", { name, starts_on: localDay(), ends_on: null, form, shorten_previous: false })).json();
+  const film = (start: number) => ({
+    op: "add_block", day: localDay(1), plan_id: plan.id, kind: "leisure", title: name, after: [start, start + 60], labels: [`Tomorrow: add ${name}`],
+  });
+  const task = await (await api.post("/todo/tasks", { title: `${name} task`, planned_date: localDay(1) })).json();
+  const state = { planned_date: localDay(1), planned_time: null, duration_min: null, priority: "normal", deadline: null };
+  const moveTask = { op: "change_task", id: task.id, labels: ["Move the task"], before: state, after: { ...state, planned_time: "10:00:00" } };
+
+  // Claude is stubbed; its checked proposals are real rows, so previewing and applying run for real.
+  const proposals = [[film(1200)], [moveTask]];
+  await page.route("**/calendar/plan-chat", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const operations = proposals.shift()!;
+    const saved = await db.insert("calendar_plan_messages", { role: "assistant", content: "How about this?", operations, status: "open" });
+    await route.fulfill({ json: [{ ...saved, changes: operations.flatMap((o) => o.labels), first_day: localDay(1) }] });
+  });
+
+  try {
+    await page.goto("/tasks/calendar");
+    const chat = page.getByRole("region", { name: "Plan with Claude" });
+    await chat.getByRole("textbox", { name: "Message to Claude" }).fill("A film tomorrow evening");
+    await chat.getByRole("button", { name: "Send" }).click();
+    const block = page.getByRole("button", { name: `${name}, 20:00 – 21:00, Pleasure in your plan` });
+    await expect(block).toBeVisible();
+    await expect(page.getByText(/Nothing is saved yet/)).toBeVisible();
+    await page.getByRole("button", { name: "Back to my calendar" }).click();
+    await expect(block).toBeHidden();
+    await chat.getByRole("button", { name: "Apply" }).click();
+    await expect(chat.getByText("✓ Applied")).toBeVisible();
+    await expect(block).toBeVisible();
+
+    // The task changes behind the second proposal's back.
+    await chat.getByRole("textbox", { name: "Message to Claude" }).fill("And my task at 10");
+    await chat.getByRole("button", { name: "Send" }).click();
+    await expect(chat.getByText("Move the task")).toBeVisible();
+    await api.patch(`/todo/tasks/${task.id}`, { planned_date: localDay(2) });
+    await chat.getByRole("button", { name: "Apply" }).click();
+    await expect(chat.getByText(/Ask for a new one/)).toBeVisible();
+    await expect(chat.getByText("Out of date")).toBeVisible();
+
+    await chat.getByRole("button", { name: "Clear the conversation" }).click();
+    await chat.getByRole("button", { name: "Clear all" }).click();
+    await expect(chat.getByText("How about this?")).toHaveCount(0);
+  } finally {
+    await api.delete("/calendar/plan-chat");
+    await api.delete(`/todo/tasks/${task.id}`);
     for (const p of await mine()) await api.delete(`/calendar/plans/${p.id}`);
   }
 });

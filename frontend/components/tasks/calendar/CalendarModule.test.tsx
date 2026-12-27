@@ -35,6 +35,15 @@ const calendarApi = vi.hoisted(() => ({
   suggest: vi.fn(),
   applySuggestions: vi.fn(),
   parse: vi.fn(),
+  chat: vi.fn(),
+  say: vi.fn(),
+  clearChat: vi.fn(),
+  previewProposal: vi.fn(),
+  applyProposal: vi.fn(),
+  discardProposal: vi.fn(),
+  plans: vi.fn(),
+  previewPlan: vi.fn(),
+  savePlan: vi.fn(),
 }));
 vi.mock("@/lib/tasks/calendar/api", () => ({ calendarApi }));
 const todoApi = vi.hoisted(() => ({
@@ -110,6 +119,7 @@ beforeEach(() => {
   calendarApi.summary.mockResolvedValue(summary);
   calendarApi.bills.mockResolvedValue([]);
   calendarApi.planDays.mockResolvedValue([]);
+  calendarApi.chat.mockResolvedValue({ available: false, has_plan: false, messages: [] });
   calendarApi.replan.mockResolvedValue({ auto: true, changed: false, groups: [], unplaced: [] });
   calendarApi.event.mockImplementation(async (id: string) => (id === "e1" ? birthday : doctor));
   calendarApi.createEvent.mockResolvedValue(doctor);
@@ -544,5 +554,54 @@ describe("CalendarModule", () => {
       expect(await screen.findByText("Could not load your week plan: down")).toBeInTheDocument();
       expect(screen.getByRole("grid", { name: "Day" })).toBeInTheDocument();
     });
+  });
+
+  const proposal = {
+    id: "m1", role: "assistant", content: "Wine on Friday, and a film?", changes: ["Task Buy wine: Tue 13 Oct → Fri 23 Oct"], warnings: [],
+    status: "open", created_at: "", first_day: "2026-10-23",
+  };
+  const film = { block_id: null, override_id: "x1", kind: "leisure", title: "Film", start_min: 1200, end_min: 1260 };
+  const shown = {
+    days: [{ date: "2026-10-23", plan_id: "p", blocks: [film], skipped: [], minutes: { leisure: 60 }, event_min: 0, break_min: 0, free_min: 300, gaps: [] }],
+    events: [], tasks: [{ ...wine, planned_date: "2026-10-23" }], replaced_tasks: ["t1"], days_off: [],
+  };
+
+  it("shows a proposal of the chat in the calendar, locked, until it is applied", async () => {
+    calendarApi.chat.mockResolvedValue({ available: true, has_plan: true, messages: [proposal] });
+    calendarApi.previewProposal.mockResolvedValue(shown);
+    calendarApi.applyProposal.mockResolvedValue({ ...proposal, status: "applied" });
+    render(<CalendarModule />);
+    await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    // The month has no room for the plan, and the change is in another week.
+    expect(await screen.findByText(/Nothing is saved yet/)).toBeInTheDocument();
+    expect(calendarApi.previewProposal).toHaveBeenLastCalledWith("m1", "2026-10-11", "2026-10-19", "2026-10-25");
+    expect(localStorage.getItem("me.calendar.view")).toBeNull();
+    const block = screen.getByRole("button", { name: /^Film, 20:00/ });
+    expect(screen.queryByRole("button", { name: "Mom's birthday" })).not.toBeInTheDocument();
+    fireEvent.click(block);
+    fireEvent.click(screen.getByRole("button", { name: "Priorities" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Complete Buy wine" }));
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(todoApi.completeTask).not.toHaveBeenCalled();
+
+    const loads = calendarApi.occurrences.mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(screen.queryByText(/Nothing is saved yet/)).not.toBeInTheDocument());
+    expect(calendarApi.occurrences.mock.calls.length).toBeGreaterThan(loads);
+  });
+
+  it("leaves the preview by button, and says when it can't be shown", async () => {
+    calendarApi.chat.mockResolvedValue({ available: true, has_plan: true, messages: [proposal] });
+    calendarApi.previewProposal.mockResolvedValueOnce(shown);
+    render(<CalendarModule />);
+    await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    await screen.findByRole("button", { name: /^Film, 20:00/ });
+    calendarApi.previewProposal.mockRejectedValueOnce(new Error("This proposal isn't open any more"));
+    await userEvent.click(screen.getByRole("button", { name: "Back to my calendar" }));
+    expect(screen.queryByRole("button", { name: /^Film, 20:00/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText(/Could not show the preview: This proposal isn't open/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back to my calendar" })).not.toBeInTheDocument();
   });
 });

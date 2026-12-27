@@ -1,6 +1,6 @@
 // Backend calls for the calendar: events, side-card summary, work schedule and days off.
 import { api } from "@/lib/api";
-import type { Bill, CalendarEvent, DayBlock, EventInput, EventParseResult, Importance, Occurrence, PlanDay, PlanInput, PlanPreview, Priorities, Replanned, SickProposal, SlotProposal, Suggestion, SuggestResult, Summary, TaskSlot, WeekPlan } from "./types";
+import type { Bill, CalendarEvent, ChatMessage, ChatPreview, DayBlock, EventInput, EventParseResult, Importance, Occurrence, PlanChatState, PlanDay, PlanInput, PlanPreview, Priorities, Replanned, SickProposal, SlotProposal, Suggestion, SuggestResult, Summary, TaskSlot, WeekPlan } from "./types";
 
 export type WorkSchedule = {
   /** ISO weekdays, 1 = Monday … 7 = Sunday. */
@@ -75,6 +75,15 @@ export const calendarApi = {
   seenReplan: () => api<void>("/calendar/replan/seen", { method: "POST" }),
   priorities: () => api<Priorities>("/calendar/priorities"),
   savePriorities: (p: Priorities, today: string, now: string) => api<Priorities>("/calendar/priorities", json("PUT", { ...p, today, now })),
+
+  chat: (today: string) => api<PlanChatState>(`/calendar/plan-chat?today=${today}`),
+  /** Claude's answer, maybe with a proposal; null lets Claude start. Returns the messages added. Changes nothing in the plan. */
+  say: (text: string | null, today: string, now: string) => api<ChatMessage[]>("/calendar/plan-chat", json("POST", { text, today, now })),
+  clearChat: () => api<void>("/calendar/plan-chat", { method: "DELETE" }),
+  previewProposal: (id: string, today: string, start: string, end: string) =>
+    api<ChatPreview>(`/calendar/plan-chat/${id}/preview?today=${today}&start=${start}&end=${end}`),
+  applyProposal: (id: string, today: string, now: string) => api<ChatMessage>(`/calendar/plan-chat/${id}/apply`, json("POST", { today, now })),
+  discardProposal: (id: string) => api<ChatMessage>(`/calendar/plan-chat/${id}/discard`, { method: "POST" }),
 
   /** Hours for tasks that have none, in the plan's chores time; `now` = local "HH:MM". Saves nothing. */
   taskSlots: (today: string, now: string) => api<SlotProposal>("/calendar/task-slots", json("POST", { today, now })),

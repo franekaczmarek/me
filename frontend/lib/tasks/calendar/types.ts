@@ -1,5 +1,8 @@
 // Calendar data as the backend returns it. Dates are "YYYY-MM-DD", times "HH:MM:SS" (local wall-clock).
 
+import type { Task } from "@/lib/tasks/todo/types";
+import type { DayOff } from "./api";
+
 export type Recurrence = "none" | "weekly" | "monthly" | "yearly";
 
 export type EventInput = {
@@ -182,4 +185,32 @@ export type Replanned = {
   /** Not dismissed yet; each group is undone together. */
   groups: { id: string; changes: PlanChange[] }[];
   unplaced: { kind: string; title: string; day: string }[];
+};
+
+// --- the conversation about the plan ---------------------------------------------------
+
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  /** What the proposal would change, in words. */
+  changes: string[];
+  warnings: string[];
+  /** open = a proposal waiting for the user; outdated = something changed, or a newer one came. */
+  status: "none" | "open" | "applied" | "discarded" | "outdated";
+  created_at: string;
+  /** The earliest day the proposal changes. */
+  first_day: string | null;
+};
+/** `available` = Claude is set up. */
+export type PlanChatState = { available: boolean; has_plan: boolean; messages: ChatMessage[] };
+/** The calendar as it would be after a proposal. */
+export type ChatPreview = {
+  days: PlanDay[];
+  events: Occurrence[];
+  /** New and changed tasks. */
+  tasks: Task[];
+  /** Tasks to hide: deleted, or shown changed in `tasks`. */
+  replaced_tasks: string[];
+  days_off: DayOff[];
 };

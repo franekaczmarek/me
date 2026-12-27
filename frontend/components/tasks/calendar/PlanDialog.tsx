@@ -22,7 +22,8 @@ type Props = {
   /** The plan to open: the one holding on this day. */
   day: string;
   onClose: () => void;
-  onSaved: () => void;
+  /** `created` = a new plan, not a change of one. */
+  onSaved: (created: boolean) => void;
 };
 
 /** Describe a typical week, see it laid out with the time left, then save it for a period. */
@@ -103,14 +104,14 @@ export function PlanDialog({ today, day, onClose, onSaved }: Props) {
   const save = () =>
     run(async () => {
       await calendarApi.savePlan(planId, draft!, shorten);
-      onSaved();
+      onSaved(planId === null);
       onClose();
     });
 
   const drop = () =>
     run(async () => {
       await calendarApi.deletePlan(planId!);
-      onSaved();
+      onSaved(false);
       onClose();
     });
 

@@ -10,7 +10,7 @@ import { toInput } from "@/lib/tasks/calendar/events";
 import { billAmount, formatTime, fullDay, longDay, monthTitle, weekTitle } from "@/lib/tasks/calendar/format";
 import { addMonths, minutesOf, monthGrid, onDay, startOfMonth, startOfWeek, timeOf, withoutReminders } from "@/lib/tasks/calendar/grid";
 import { blockKey } from "@/lib/tasks/calendar/plan";
-import type { Bill, CalendarEvent, DayBlock, EventInput, Occurrence, PlanDay, Summary } from "@/lib/tasks/calendar/types";
+import type { Bill, CalendarEvent, ChatMessage, ChatPreview, DayBlock, EventInput, Occurrence, PlanDay, Summary } from "@/lib/tasks/calendar/types";
 import { localToday, todoApi } from "@/lib/tasks/todo/api";
 import { completionTime } from "@/lib/tasks/todo/feed";
 import { addDays, daysBetween } from "@/lib/tasks/todo/format";
@@ -24,6 +24,7 @@ import { BlockPanel, type BlockTimes } from "./BlockPanel";
 import { DayOffMenu } from "./DayOffMenu";
 import { type EventDefaults, EventForm } from "./EventForm";
 import { MonthView } from "./MonthView";
+import { PlanChat } from "./PlanChat";
 import { PlanDialog } from "./PlanDialog";
 import { PlanUpdates } from "./PlanUpdates";
 import { PrioritiesDialog } from "./PrioritiesDialog";
@@ -94,6 +95,15 @@ type Panel =
 type Data = { occurrences: Occurrence[]; tasks: Task[]; daysOff: DayOff[]; bills: Bill[]; planDays: PlanDay[] };
 
 const panelCard = `flex flex-col gap-4 p-5 ${panel}`;
+/** Keeps clicks, drags and changes from reaching the calendar while it shows a proposal; scrolling still works. */
+const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+const cancel = (e: React.SyntheticEvent) => {
+  e.preventDefault();
+  e.stopPropagation();
+};
+const cancelKeys = (e: React.KeyboardEvent) => (e.key === "Enter" || e.key === " ") && cancel(e);
+const LOCKED = { onPointerDownCapture: stop, onChangeCapture: cancel, onClickCapture: cancel, onDoubleClickCapture: cancel, onKeyDownCapture: cancelKeys };
+
 const round =
   "grid size-9 place-items-center rounded-[10px] text-lg text-stone-700 hover:bg-[#f4f4f6] dark:text-zinc-300 dark:hover:bg-zinc-800";
 
@@ -116,6 +126,10 @@ export function CalendarModule() {
   // Hours for tasks: a plain proposal, or one that clears sick days.
   const [slots, setSlots] = useState<{ sick?: { start: string; end: string } } | null>(null);
   const [suggesting, setSuggesting] = useState(false);
+  const [plans, setPlans] = useState({ version: 0, created: false });
+  // A proposal from the chat, shown in place of the calendar until it is applied or closed.
+  const [proposal, setProposal] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ id: string; first: string; last: string; shown: ChatPreview } | null>(null);
   const sideRef = useRef<HTMLDivElement>(null);
 
   const { first, last, title } = range(view, cursor);
@@ -184,6 +198,39 @@ export function CalendarModule() {
       .then((s) => setHours({ start: minutesOf(s.work_start), end: minutesOf(s.work_end) }))
       .catch(() => {});
   }, []);
+
+  // Again after every load: the proposal is laid over what is there now.
+  useEffect(() => {
+    if (!proposal) return;
+    let current = true;
+    calendarApi
+      .previewProposal(proposal, today, first, last)
+      .then((shown) => current && setPreview({ id: proposal, first, last, shown }))
+      .catch((e: Error) => {
+        if (!current) return;
+        setProposal(null);
+        setActionError(`Could not show the preview: ${e.message}`);
+      });
+    return () => {
+      current = false;
+    };
+  }, [proposal, today, first, last, data]);
+
+  function planSaved(created: boolean) {
+    setPlans((p) => ({ version: p.version + 1, created }));
+    reload().catch(() => {});
+  }
+
+  function showProposal(m: ChatMessage | null) {
+    setProposal(m?.id ?? null);
+    if (!m) return;
+    setActionError(null);
+    setPanel(null);
+    // The month has no room for the plan; the choice of view isn't remembered here.
+    if (view === "month") setViewState("week");
+    if (m.first_day && (m.first_day < first || m.first_day > last)) setCursor(m.first_day);
+    else if (view === "month") setCursor(m.first_day ?? today);
+  }
 
   // On small screens the side column sits below the grid: bring an opened panel into view.
   useEffect(() => {
@@ -390,13 +437,22 @@ export function CalendarModule() {
     );
   }
 
+  // Only a preview of the days on the screen (another week shows as it is until its preview comes).
+  const proposed = proposal && preview?.id === proposal && preview.first === first && preview.last === last ? preview.shown : null;
+  const locked = proposed ? LOCKED : {};
+  const occurrences = proposed?.events ?? data?.occurrences ?? [];
+  const daysOff = proposed?.days_off ?? data?.daysOff ?? [];
   const bills = data?.bills ?? [];
-  const tasks = withoutReminders(data?.tasks ?? [], bills);
+  const saved = data?.tasks ?? [];
+  const tasks = withoutReminders(proposed ? [...saved.filter((t) => !proposed.replaced_tasks.includes(t.id)), ...proposed.tasks] : saved, bills);
   const openBill = (bill: Bill) => setPanel({ mode: "bill", id: bill.id });
   const shownBill = panel?.mode === "bill" ? bills.find((b) => b.id === panel.id) : undefined;
 
-  const planDays = data?.planDays ?? [];
+  const planDays = proposed?.days ?? data?.planDays ?? [];
   const shownBlock = panel?.mode === "block" ? planDays.find((d) => d.date === panel.day)?.blocks.find((b) => blockKey(b) === panel.blockId) : undefined;
+
+  // A bill or block that is gone after a change leaves the cards in its place.
+  const panelOpen = panel !== null && (panel.mode !== "bill" || !!shownBill) && (panel.mode !== "block" || !!shownBlock);
 
   return (
     <DragProvider onDrop={moveTask}>
@@ -468,15 +524,24 @@ export function CalendarModule() {
           <SmartEventAdd today={today} onAdded={() => reload().catch(() => {})} />
           {actionError && <Message kind="error">{actionError}</Message>}
           <PlanUpdates version={version} onChanged={() => load().catch(() => {})} />
+          {proposal && (
+            <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-[#ffe9e5] px-4 py-2.5 text-sm text-stone-900 dark:bg-[#4a2a25] dark:text-zinc-100">
+              <span className="mr-auto">{proposed ? "Preview of Claude’s proposal. Nothing is saved yet." : "Loading the preview…"}</span>
+              <button type="button" onClick={() => setProposal(null)} className={`${secondary} max-md:h-11`}>
+                Back to my calendar
+              </button>
+            </div>
+          )}
+          <div className="contents" {...locked}>
           {!data ? null : view === "month" ? (
             <MonthView
               month={cursor}
               today={today}
-              occurrences={data.occurrences}
+              occurrences={occurrences}
               tasks={tasks}
               bills={bills}
               onOpenBill={openBill}
-              daysOff={data.daysOff}
+              daysOff={daysOff}
               onCreate={(day) => setPanel({ mode: "new", defaults: { date: day } })}
               onOpen={(o) => openEvent(o.id)}
               onToggleTask={toggleTask}
@@ -489,11 +554,11 @@ export function CalendarModule() {
               key={view}
               days={view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(first, i)) : [cursor]}
               today={today}
-              occurrences={data.occurrences}
+              occurrences={occurrences}
               tasks={tasks}
               bills={bills}
               onOpenBill={openBill}
-              daysOff={data.daysOff}
+              daysOff={daysOff}
               onToggleTask={toggleTask}
               onOpenTask={(task) => setPanel({ mode: "task", task })}
               planDays={showPlan ? planDays : undefined}
@@ -510,6 +575,7 @@ export function CalendarModule() {
               onSetDayOff={setDayOff}
             />
           )}
+          </div>
           {!data && (
             <p className="p-6 text-sm text-[#6e6e73]">Loading your calendar…</p>
           )}
@@ -601,9 +667,15 @@ export function CalendarModule() {
               </button>
               <WorkSettings onChanged={() => reload().catch(() => {})} onSick={(start, end) => setSlots({ sick: { start, end } })} />
             </>
-          ) : (
+          ) : null}
+          <PlanChat plans={plans} previewing={proposal} onPreview={showProposal} onApplied={() => reload().catch(() => {})} />
+          {!panelOpen && (
             <>
-              {planDays.length > 0 && <BalanceCard days={planDays} onRestore={restoreBlock} onSchedule={() => setSlots({})} onPriorities={() => setRanking(true)} />}
+              {planDays.length > 0 && (
+                <div className="contents" {...locked}>
+                  <BalanceCard days={planDays} onRestore={restoreBlock} onSchedule={() => setSlots({})} onPriorities={() => setRanking(true)} />
+                </div>
+              )}
               <SummaryCard summary={summary?.month ?? null} />
               <UpcomingCard upcoming={summary?.upcoming ?? null} onOpen={(item) => openEvent(item.id)} />
             </>
@@ -612,7 +684,7 @@ export function CalendarModule() {
       </div>
       {slots && <SlotsDialog today={today} sick={slots.sick} onClose={() => setSlots(null)} onApplied={() => reload().catch(() => {})} />}
       {ranking && <PrioritiesDialog onClose={() => setRanking(false)} onSaved={() => setVersion((v) => v + 1)} />}
-      {planning && <PlanDialog today={today} day={first <= today && today <= last ? today : first} onClose={() => setPlanning(false)} onSaved={() => reload().catch(() => {})} />}
+      {planning && <PlanDialog today={today} day={first <= today && today <= last ? today : first} onClose={() => setPlanning(false)} onSaved={planSaved} />}
       {suggesting && <SuggestDialog today={today} onClose={() => setSuggesting(false)} onApplied={() => reload().catch(() => {})} />}
     </DragProvider>
   );
