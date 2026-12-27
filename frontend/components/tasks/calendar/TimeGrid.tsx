@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { DayOff } from "@/lib/tasks/calendar/api";
+import type { AbsenceKind, DayOff } from "@/lib/tasks/calendar/api";
+import { dayOffOn } from "@/lib/tasks/calendar/daysOff";
 import { formatTime, longDay } from "@/lib/tasks/calendar/format";
 import {
+  billItems,
   type CalendarItem,
   isTimedSingleDay,
   layoutDay,
@@ -16,10 +18,11 @@ import {
   timeOf,
   weekSegments,
 } from "@/lib/tasks/calendar/grid";
-import type { Occurrence } from "@/lib/tasks/calendar/types";
+import type { Bill, Occurrence } from "@/lib/tasks/calendar/types";
 import { darken, lighten, withAlpha } from "@/lib/colors";
 import type { Task } from "@/lib/tasks/todo/types";
 import { useIsOver } from "@/components/tasks/todo/dnd";
+import { DayOffMenu } from "./DayOffMenu";
 import type { EventDefaults } from "./EventForm";
 import { Item } from "./MonthView";
 
@@ -38,6 +41,7 @@ type Props = {
   today: string;
   occurrences: Occurrence[];
   tasks: Task[];
+  bills: Bill[];
   daysOff: DayOff[];
   /** Work hours, minutes from midnight: shaded outside, scrolled to on open. */
   workStart: number;
@@ -48,7 +52,9 @@ type Props = {
   onMove: (occurrence: Occurrence, change: TimeChange) => void;
   onToggleTask: (task: Task) => void;
   onOpenTask: (task: Task) => void;
+  onOpenBill: (bill: Bill) => void;
   onShowDay?: (day: string) => void;
+  onSetDayOff: (day: string, kind: AbsenceKind | null) => void;
 };
 
 type Session = {
@@ -71,7 +77,7 @@ const nowMinutes = () => {
 };
 
 export function TimeGrid(props: Props) {
-  const { days, today, occurrences, tasks, daysOff, workStart, workEnd, onCreate, onOpen, onMove, onToggleTask, onOpenTask, onShowDay } = props;
+  const { days, today, occurrences, tasks, bills, daysOff, workStart, workEnd, onCreate, onOpen, onMove, onToggleTask, onOpenTask, onOpenBill, onShowDay, onSetDayOff } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const columns = useRef<(HTMLDivElement | null)[]>([]);
   const ghost = useRef<HTMLDivElement>(null);
@@ -90,11 +96,11 @@ export function TimeGrid(props: Props) {
     if (scroller.current) scroller.current.scrollTop = Math.max(0, (workStart - 60) * PX - 8);
   }, [workStart]);
 
-  const allDay: CalendarItem[] = [...occurrences.filter((o) => !isTimedSingleDay(o)), ...taskItems(tasks)];
+  const allDay: CalendarItem[] = [...occurrences.filter((o) => !isTimedSingleDay(o)), ...billItems(bills), ...taskItems(tasks)];
   const segments = weekSegments(days, allDay);
   const lanes = segments.reduce((n, s) => Math.max(n, s.lane + 1), 0);
   const template = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` };
-  const dayOff = (day: string) => daysOff.find((d) => d.start_date <= day && d.end_date >= day);
+  const dayOff = (day: string) => dayOffOn(daysOff, day);
 
   // --- pointer interactions: positions are applied straight to the DOM once per frame ---
 
@@ -228,7 +234,7 @@ export function TimeGrid(props: Props) {
               >
                 {Number(day.slice(8))}
               </button>
-              {off && <span className="max-w-full truncate px-1 text-[10px] text-[#9a7612] dark:text-[#f2c14e]">🌴 {off.label || "Day off"}</span>}
+              <DayOffMenu day={longDay(day)} off={off} compact onChange={(kind) => onSetDayOff(day, kind)} />
             </div>
           );
         })}
@@ -248,7 +254,7 @@ export function TimeGrid(props: Props) {
             style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.max(lanes, 1)}, 1.4rem)` }}
           >
             {segments.map((s) => (
-              <Item key={`${s.occurrence.id}-${s.occurrence.occurrence_date}`} segment={s} rowOffset={1} onOpen={onOpen} onToggleTask={onToggleTask} onOpenTask={onOpenTask} />
+              <Item key={`${s.occurrence.id}-${s.occurrence.occurrence_date}`} segment={s} rowOffset={1} onOpen={onOpen} onToggleTask={onToggleTask} onOpenTask={onOpenTask} onOpenBill={onOpenBill} />
             ))}
           </div>
         </div>

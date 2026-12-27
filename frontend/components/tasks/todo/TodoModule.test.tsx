@@ -22,7 +22,7 @@ const todoApi = vi.hoisted(() => ({
 vi.mock("@/lib/tasks/todo/api", () => ({ todoApi, localToday: () => "2026-03-04" }));
 const household = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("@/lib/useHousehold", () => ({ useHousehold: () => household.current, resetHouseholdCache: () => {} }));
-const calendarApi = vi.hoisted(() => ({ suggest: vi.fn(), applySuggestions: vi.fn() }));
+const calendarApi = vi.hoisted(() => ({ suggest: vi.fn(), applySuggestions: vi.fn(), setDayOff: vi.fn() }));
 vi.mock("@/lib/tasks/calendar/api", () => ({ calendarApi }));
 
 const TODAY = "2026-03-04";
@@ -341,5 +341,17 @@ describe("TodoModule", () => {
     expect(screen.getAllByRole("img", { name: "Shared, for anyone" })).toHaveLength(2);
     expect(screen.getByText("by Julia")).toBeInTheDocument();
     household.current = null;
+  });
+
+  it("marks a day as sick and shows why a day is off", async () => {
+    todoApi.days.mockResolvedValue({ ...feed, days: [day(TODAY), day("2026-03-05", { is_work_day: false, day_off: { kind: "sick", label: "Flu" } })] });
+    calendarApi.setDayOff.mockResolvedValue(undefined);
+    render(<TodoModule />);
+    const today = await screen.findByRole("region", { name: /^Today/ });
+    expect(within(card(/^Tomorrow/)).getByText(/Flu/)).toBeInTheDocument();
+    await userEvent.selectOptions(within(today).getByRole("combobox", { name: /Day off or sick/ }), "Sick leave");
+    expect(calendarApi.setDayOff).toHaveBeenCalledWith(TODAY, "sick");
+    await userEvent.selectOptions(within(card(/^Tomorrow/)).getByRole("combobox", { name: /Day off or sick/ }), "Normal day");
+    expect(calendarApi.setDayOff).toHaveBeenLastCalledWith("2026-03-05", null);
   });
 });

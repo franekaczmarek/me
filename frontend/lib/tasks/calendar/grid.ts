@@ -1,7 +1,7 @@
 // Calendar grid maths: month matrix (weeks start on Monday) and event bars laid out in lanes.
 import { addDays, daysBetween, parseDay } from "@/lib/tasks/todo/format";
 import type { Task } from "@/lib/tasks/todo/types";
-import type { Occurrence } from "./types";
+import type { Bill, Occurrence } from "./types";
 
 /** ISO weekday of a date: 1 = Monday … 7 = Sunday. */
 export const isoWeekday = (day: string) => ((parseDay(day).getDay() + 6) % 7) + 1;
@@ -25,7 +25,11 @@ export function monthGrid(day: string): string[][] {
 }
 
 /** What can be laid out in a row of days: an event occurrence or a task (always one day, after events). */
-export type Layoutable = Pick<Occurrence, "start_date" | "end_date" | "all_day" | "start_time" | "title"> & { kind?: "task" };
+export type Layoutable = Pick<Occurrence, "start_date" | "end_date" | "all_day" | "start_time" | "title"> & { kind?: "task" | "bill" };
+
+/** Events come first, then bills, then tasks. */
+const RANK = { task: 2, bill: 1 };
+const rank = (item: Layoutable) => (item.kind ? RANK[item.kind] : 0);
 
 export type Segment<T extends Layoutable = Occurrence> = {
   occurrence: T;
@@ -48,7 +52,7 @@ export function weekSegments<T extends Layoutable>(week: string[], items: T[]): 
       (a, b) =>
         a.start_date.localeCompare(b.start_date) ||
         daysBetween(b.start_date, b.end_date) - daysBetween(a.start_date, a.end_date) ||
-        Number(a.kind === "task") - Number(b.kind === "task") ||
+        rank(a) - rank(b) ||
         Number(b.all_day) - Number(a.all_day) ||
         (a.start_time ?? "").localeCompare(b.start_time ?? "") ||
         a.title.localeCompare(b.title),
@@ -185,6 +189,30 @@ export function taskItems(tasks: Task[]): TaskItem[] {
     }));
 }
 
-export type CalendarItem = Occurrence | TaskItem;
+/** A bill on its due date. */
+export type BillItem = Layoutable & { kind: "bill"; bill: Bill; id: string; occurrence_date: string };
+
+export const billItems = (bills: Bill[]): BillItem[] =>
+  bills.map((bill) => ({
+    kind: "bill",
+    bill,
+    id: `bill-${bill.id}`,
+    title: bill.name,
+    start_date: bill.due_date,
+    end_date: bill.due_date,
+    occurrence_date: bill.due_date,
+    all_day: true,
+    start_time: null,
+  }));
+
+/** Tasks without the reminders of bills shown themselves. */
+export function withoutReminders(tasks: Task[], bills: Bill[]): Task[] {
+  const shown = new Set(bills.map((b) => b.id));
+  return tasks.filter((t) => t.source_app !== "budget" || !shown.has(t.source_ref ?? ""));
+}
+
+export type CalendarItem = Occurrence | TaskItem | BillItem;
+
+export const isBill = (item: CalendarItem): item is BillItem => (item as BillItem).kind === "bill";
 
 export const isTask = (item: CalendarItem): item is TaskItem => (item as TaskItem).kind === "task";

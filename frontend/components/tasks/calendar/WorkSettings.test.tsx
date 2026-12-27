@@ -107,7 +107,7 @@ describe("WorkSettings", () => {
     await userEvent.type(within(card).getByLabelText("What is it"), "Holiday");
     fireEvent.change(within(card).getByLabelText("First day off"), { target: { value: "2026-11-11" } });
     await userEvent.click(within(card).getByRole("button", { name: "Add days off" }));
-    expect(calendarApi.addDayOff).toHaveBeenCalledWith({ start_date: "2026-11-11", end_date: "2026-11-11", label: "Holiday" });
+    expect(calendarApi.addDayOff).toHaveBeenCalledWith({ start_date: "2026-11-11", end_date: "2026-11-11", label: "Holiday", kind: "day_off" });
 
     await userEvent.click(within(card).getByRole("button", { name: /Remove Vacation/ }));
     expect(calendarApi.deleteDayOff).toHaveBeenCalledWith("d1");

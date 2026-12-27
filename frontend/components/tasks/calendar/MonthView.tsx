@@ -1,12 +1,14 @@
 "use client";
 
 import type { DayOff } from "@/lib/tasks/calendar/api";
+import { dayOffIcon, dayOffName, dayOffOn } from "@/lib/tasks/calendar/daysOff";
 import { formatTime, longDay } from "@/lib/tasks/calendar/format";
-import { type CalendarItem, hiddenPerDay, isTask, monthGrid, type Segment, type TaskItem, taskItems, weekSegments } from "@/lib/tasks/calendar/grid";
-import type { Occurrence } from "@/lib/tasks/calendar/types";
+import { type BillItem, billItems, type CalendarItem, hiddenPerDay, isBill, isTask, monthGrid, type Segment, type TaskItem, taskItems, weekSegments } from "@/lib/tasks/calendar/grid";
+import type { Bill, Occurrence } from "@/lib/tasks/calendar/types";
 import { darken, lighten, withAlpha } from "@/lib/colors";
 import type { Task } from "@/lib/tasks/todo/types";
 import { useIsOver } from "@/components/tasks/todo/dnd";
+import { BillChip } from "./BillChip";
 import { TaskChip } from "./TaskChip";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -19,22 +21,24 @@ type Props = {
   today: string;
   occurrences: Occurrence[];
   tasks: Task[];
+  bills: Bill[];
   daysOff: DayOff[];
   onCreate: (day: string) => void;
   onOpen: (occurrence: Occurrence) => void;
   onToggleTask: (task: Task) => void;
   onOpenTask: (task: Task) => void;
+  onOpenBill: (bill: Bill) => void;
   /** Opens the day (its number was clicked). */
   onShowDay: (day: string) => void;
   /** Lists everything on a day ("+N more"). */
   onListDay: (day: string) => void;
 };
 
-export function MonthView({ month, today, occurrences, tasks, daysOff, onCreate, onOpen, onToggleTask, onOpenTask, onShowDay, onListDay }: Props) {
+export function MonthView({ month, today, occurrences, tasks, bills, daysOff, onCreate, onOpen, onToggleTask, onOpenTask, onOpenBill, onShowDay, onListDay }: Props) {
   const weeks = monthGrid(month);
-  const items: CalendarItem[] = [...occurrences, ...taskItems(tasks)];
+  const items: CalendarItem[] = [...occurrences, ...billItems(bills), ...taskItems(tasks)];
   const inMonth = month.slice(0, 7);
-  const dayOff = (day: string) => daysOff.find((d) => d.start_date <= day && d.end_date >= day);
+  const dayOff = (day: string) => dayOffOn(daysOff, day);
 
   return (
     <div role="grid" aria-label="Month" className="flex min-h-[36rem] flex-1 flex-col overflow-hidden rounded-[14px] border border-[#ececf0] bg-white dark:border-zinc-800 dark:bg-zinc-900">
@@ -79,8 +83,8 @@ export function MonthView({ month, today, occurrences, tasks, daysOff, onCreate,
                       {Number(day.slice(8))}
                     </button>
                     {off && (
-                      <span title={off.label || "Day off"} className="mt-0.5 truncate text-[10px] text-[#9a7612] dark:text-[#f2c14e]">
-                        🌴 {off.label || "Day off"}
+                      <span title={dayOffName(off)} className="mt-0.5 truncate text-[10px] text-[#9a7612] dark:text-[#f2c14e]">
+                        {dayOffIcon(off)} {dayOffName(off)}
                       </span>
                     )}
                   </DayCell>
@@ -92,7 +96,7 @@ export function MonthView({ month, today, occurrences, tasks, daysOff, onCreate,
               {segments
                 .filter((s) => s.lane < LANES)
                 .map((s) => (
-                  <Item key={`${s.occurrence.id}-${s.occurrence.occurrence_date}`} segment={s} rowOffset={2} onOpen={onOpen} onToggleTask={onToggleTask} onOpenTask={onOpenTask} />
+                  <Item key={`${s.occurrence.id}-${s.occurrence.occurrence_date}`} segment={s} rowOffset={2} onOpen={onOpen} onToggleTask={onToggleTask} onOpenTask={onOpenTask} onOpenBill={onOpenBill} />
                 ))}
               {hidden.map((count, col) =>
                 count ? (
@@ -140,14 +144,16 @@ type ItemProps = {
   onOpen: (o: Occurrence) => void;
   onToggleTask: (task: Task) => void;
   onOpenTask: (task: Task) => void;
+  onOpenBill: (bill: Bill) => void;
 };
 
-/** An event bar or a task chip. */
-export function Item({ segment, rowOffset, onOpen, onToggleTask, onOpenTask }: ItemProps) {
+/** An event bar, a bill or a task chip. */
+export function Item({ segment, rowOffset, onOpen, onToggleTask, onOpenTask, onOpenBill }: ItemProps) {
   const item = segment.occurrence;
   if (isTask(item)) {
     return <TaskChip segment={segment as Segment<TaskItem>} rowOffset={rowOffset} onToggle={onToggleTask} onOpen={onOpenTask} />;
   }
+  if (isBill(item)) return <BillChip segment={segment as Segment<BillItem>} rowOffset={rowOffset} onOpen={onOpenBill} />;
   return <EventBar segment={segment as Segment<Occurrence>} rowOffset={rowOffset} onOpen={onOpen} />;
 }
 

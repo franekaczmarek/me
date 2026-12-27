@@ -5,7 +5,6 @@ import { budgetApi } from "@/lib/budget/api";
 import { formatMoney, fromCents, toCents } from "@/lib/budget/money";
 import { monthName, monthRange } from "@/lib/budget/years";
 import type {
-  Absence,
   AbsenceKind,
   Account,
   Category,
@@ -15,6 +14,7 @@ import type {
   IncomePlan,
   IncomeSettings,
   Ledger,
+  LeaveInput,
 } from "@/lib/budget/types";
 import { IncomeChart } from "./IncomeChart";
 import { card, errorBox, input, label, primary, secondary, textButton } from "./ui";
@@ -171,6 +171,47 @@ function ContributionInput({ ledger, percent, onSave }: { ledger: Ledger; percen
   );
 }
 
+const LEAVE_DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const leaveDates = (d: LeaveInput) =>
+  [...new Set([d.start_date, d.end_date])].map((day) => LEAVE_DAY.format(new Date(`${day}T12:00:00`))).join(" – ");
+
+/** Adds sick or unpaid leave by dates. */
+function LeaveForm({ year, onAdd }: { year: number; onAdd: (leave: LeaveInput) => Promise<void> }) {
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [kind, setKind] = useState<AbsenceKind>("sick");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function add() {
+    const last = end || start;
+    if (!start) return setProblem("Choose the first day.");
+    if (last < start) return setProblem("The last day can't be before the first one.");
+    setProblem(null);
+    try {
+      await onAdd({ start_date: start, end_date: last, kind });
+      setStart("");
+      setEnd("");
+    } catch {
+      // The card shows the error; keep the dates for another try.
+    }
+  }
+
+  return (
+    <>
+      <select aria-label="Kind of days" className={`${inline} w-36`} value={kind} onChange={(e) => setKind(e.target.value as AbsenceKind)}>
+        <option value="sick">Sick (80%)</option>
+        <option value="unpaid">Unpaid</option>
+      </select>
+      <input type="date" aria-label="First day" className={`${inline} w-36`} min={`${year}-01-01`} max={`${year}-12-31`} value={start} onChange={(e) => setStart(e.target.value)} />
+      <input type="date" aria-label="Last day" className={`${inline} w-36`} min={start || `${year}-01-01`} value={end} onChange={(e) => setEnd(e.target.value)} />
+      <button type="button" className={secondary} onClick={add}>
+        Add days
+      </button>
+      {problem && <p role="alert" className="w-full text-xs text-red-600">{problem}</p>}
+    </>
+  );
+}
+
 /** My income for the year (private: only I see it), the spendable average, frozen pay and contributions. */
 export function IncomeCard({
   year,
@@ -191,7 +232,6 @@ export function IncomeCard({
   const [showSettings, setShowSettings] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [absence, setAbsence] = useState<Absence>({ month: 1, kind: "sick", days: 1 });
   const latest = useRef(0);
 
   const load = useCallback(() => {
@@ -375,7 +415,7 @@ export function IncomeCard({
 
       {plan.items.some((i) => i.kind === "salary") && (
         <div className="flex flex-wrap items-end gap-2" aria-label="Days off">
-          <span className="w-full text-xs font-medium text-stone-600 dark:text-zinc-400">Sick or unpaid days (pay less those months)</span>
+          <span className="w-full text-xs font-medium text-stone-600 dark:text-zinc-400">Sick or unpaid days (less pay those months; also in your calendar)</span>
           {plan.absences.map((a) => (
             <span key={`${a.month}-${a.kind}`} className="flex items-center gap-1 rounded-full bg-[#f2c14e]/20 px-2.5 py-0.5 text-xs text-stone-700 dark:text-zinc-200">
               {monthName(a.month)} · {a.days} {a.kind === "sick" ? "sick" : "unpaid"} {a.days === 1 ? "day" : "days"}
@@ -384,19 +424,15 @@ export function IncomeCard({
               </button>
             </span>
           ))}
-          <select aria-label="Month" className={`${inline} w-24`} value={absence.month} onChange={(e) => setAbsence({ ...absence, month: Number(e.target.value) })}>
-            {MONTHS.map((m) => (
-              <option key={m} value={m}>{monthName(m)}</option>
-            ))}
-          </select>
-          <select aria-label="Kind of days" className={`${inline} w-36`} value={absence.kind} onChange={(e) => setAbsence({ ...absence, kind: e.target.value as AbsenceKind })}>
-            <option value="sick">Sick (80%)</option>
-            <option value="unpaid">Unpaid</option>
-          </select>
-          <input aria-label="Days" type="number" min={1} max={31} className={`${inline} w-20`} value={absence.days} onChange={(e) => setAbsence({ ...absence, days: Number(e.target.value) })} />
-          <button type="button" className={secondary} onClick={() => act(() => budgetApi.setAbsence(year, absence)).catch(() => {})}>
-            Add days
-          </button>
+          {plan.days_off.map((d) => (
+            <span key={d.id} className="flex items-center gap-1 rounded-full bg-[#f2c14e]/20 px-2.5 py-0.5 text-xs text-stone-700 dark:text-zinc-200">
+              {leaveDates(d)} · {d.kind}
+              <button type="button" aria-label={`Remove ${d.kind} leave ${leaveDates(d)}`} className="ml-1 text-[#6e6e73]" onClick={() => act(() => budgetApi.deleteLeave(year, d.id)).catch(() => {})}>
+                ×
+              </button>
+            </span>
+          ))}
+          <LeaveForm year={year} onAdd={(leave) => act(() => budgetApi.addLeave(year, leave))} />
         </div>
       )}
 

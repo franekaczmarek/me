@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Button, Message } from "@/components/ui";
-import { type DayOff, type WorkSchedule, calendarApi } from "@/lib/tasks/calendar/api";
+import { type AbsenceKind, type DayOff, type WorkSchedule, calendarApi } from "@/lib/tasks/calendar/api";
+import { dayOffIcon, dayOffName, KIND_OPTIONS } from "@/lib/tasks/calendar/daysOff";
 import { formatMinutes, parseDay } from "@/lib/tasks/todo/format";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -172,6 +173,7 @@ function DaysOffCard({ onChanged }: { onChanged?: () => void }) {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [label, setLabel] = useState("");
+  const [kind, setKind] = useState<AbsenceKind>("day_off");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -203,10 +205,11 @@ function DaysOffCard({ onChanged }: { onChanged?: () => void }) {
     if (!start) return setError("Choose the first day off.");
     const last = end || start;
     if (last < start) return setError("The last day can't be before the first one.");
-    if (await run(() => calendarApi.addDayOff({ start_date: start, end_date: last, label: label.trim() }))) {
+    if (await run(() => calendarApi.addDayOff({ start_date: start, end_date: last, label: label.trim(), kind }))) {
       setStart("");
       setEnd("");
       setLabel("");
+      setKind("day_off");
     }
   }
 
@@ -218,7 +221,7 @@ function DaysOffCard({ onChanged }: { onChanged?: () => void }) {
   return (
     <section aria-label="Days off" className={card}>
       <h2 className="text-[17px] font-semibold text-stone-900 dark:text-zinc-100">Days off</h2>
-      <p className="mt-1 text-xs text-[#6e6e73]">Vacations and holidays get your day-off time for tasks.</p>
+      <p className="mt-1 text-xs text-[#6e6e73]">Leave and holidays get your day-off time for tasks, sick days none. Sick and unpaid days also lower the pay forecast in Budget.</p>
       {error && (
         <div className="mt-3">
           <Message kind="error">{error}</Message>
@@ -228,14 +231,14 @@ function DaysOffCard({ onChanged }: { onChanged?: () => void }) {
         {daysOff?.length === 0 && <li className="text-sm text-[#6e6e73]">No days off planned.</li>}
         {daysOff?.map((d) => (
           <li key={d.id} className="flex items-center gap-3 rounded-2xl bg-[#f2c14e]/10 px-3 py-2">
-            <span aria-hidden>🌴</span>
+            <span aria-hidden>{dayOffIcon(d)}</span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-stone-800 dark:text-zinc-100">{d.label || "Day off"}</p>
+              <p className="truncate text-sm font-medium text-stone-800 dark:text-zinc-100">{dayOffName(d)}</p>
               <p className="text-xs text-[#6e6e73]">{span(d)}</p>
             </div>
             <button
               type="button"
-              aria-label={`Remove ${d.label || "day off"} (${span(d)})`}
+              aria-label={`Remove ${dayOffName(d)} (${span(d)})`}
               onClick={() => run(() => calendarApi.deleteDayOff(d.id))}
               className="rounded-full px-2 text-stone-400 hover:bg-stone-100 hover:text-red-600 dark:hover:bg-zinc-800"
             >
@@ -246,6 +249,13 @@ function DaysOffCard({ onChanged }: { onChanged?: () => void }) {
       </ul>
       <form onSubmit={add} noValidate className="mt-4 flex flex-col gap-2 rounded-2xl bg-stone-50 p-3 dark:bg-zinc-800/50">
         <input aria-label="What is it" placeholder="e.g. Summer vacation" value={label} maxLength={100} onChange={(e) => setLabel(e.target.value)} className={input} />
+        <select aria-label="Kind of day off" value={kind} onChange={(e) => setKind(e.target.value as AbsenceKind)} className={input}>
+          {KIND_OPTIONS.map((k) => (
+            <option key={k.value} value={k.value}>
+              {k.label}
+            </option>
+          ))}
+        </select>
         <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600 dark:text-zinc-300">
           <input type="date" aria-label="First day off" value={start} onChange={(e) => setStart(e.target.value)} className={input} />
           –

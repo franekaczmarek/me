@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Message } from "@/components/ui";
+import { calendarApi } from "@/lib/tasks/calendar/api";
 import { todoApi } from "@/lib/tasks/todo/api";
 import { completionTime, withMove, withStatus } from "@/lib/tasks/todo/feed";
 import type { DaysFeed, Task, TaskInput } from "@/lib/tasks/todo/types";
@@ -188,6 +189,7 @@ export function TodoModule() {
                 onMove={move}
                 onSkip={skip}
                 onAdd={add}
+                onSetDayOff={(date, kind) => act(() => calendarApi.setDayOff(date, kind))}
               />
             ))}
           </div>

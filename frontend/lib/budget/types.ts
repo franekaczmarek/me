@@ -397,6 +397,9 @@ export type IncomeSettings = {
 export type AbsenceKind = "sick" | "unpaid";
 export type Absence = { month: number; kind: AbsenceKind; days: number };
 
+/** Sick or unpaid leave from the calendar (all days inclusive). */
+export type LeaveInput = { start_date: string; end_date: string; kind: AbsenceKind };
+
 export type PayMonth = {
   month: number;
   working_days: number;
@@ -427,7 +430,9 @@ export type IncomePlan = {
   params_year: number;
   settings: IncomeSettings;
   items: IncomeItem[];
+  /** Days per month without dates, entered before the calendar kept them. */
   absences: Absence[];
+  days_off: (LeaveInput & { id: string })[];
   months: PayMonth[];
   gross: string;
   net: string;

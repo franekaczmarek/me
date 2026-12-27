@@ -4,11 +4,12 @@ import { Icon } from "@/components/Icon";
 import { pageEyebrow, pageTitle, panel, primary, secondary } from "@/components/styles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Message } from "@/components/ui";
-import { calendarApi, type DayOff } from "@/lib/tasks/calendar/api";
+import { type AbsenceKind, calendarApi, type DayOff } from "@/lib/tasks/calendar/api";
+import { dayOffOn } from "@/lib/tasks/calendar/daysOff";
 import { toInput } from "@/lib/tasks/calendar/events";
-import { formatTime, fullDay, longDay, monthTitle, weekTitle } from "@/lib/tasks/calendar/format";
-import { addMonths, minutesOf, monthGrid, onDay, startOfMonth, startOfWeek, timeOf } from "@/lib/tasks/calendar/grid";
-import type { CalendarEvent, EventInput, Occurrence, Summary } from "@/lib/tasks/calendar/types";
+import { billAmount, formatTime, fullDay, longDay, monthTitle, weekTitle } from "@/lib/tasks/calendar/format";
+import { addMonths, minutesOf, monthGrid, onDay, startOfMonth, startOfWeek, timeOf, withoutReminders } from "@/lib/tasks/calendar/grid";
+import type { Bill, CalendarEvent, EventInput, Occurrence, Summary } from "@/lib/tasks/calendar/types";
 import { localToday, todoApi } from "@/lib/tasks/todo/api";
 import { completionTime } from "@/lib/tasks/todo/feed";
 import { addDays, daysBetween } from "@/lib/tasks/todo/format";
@@ -16,6 +17,8 @@ import type { Task, TaskInput } from "@/lib/tasks/todo/types";
 import { DragProvider } from "@/components/tasks/todo/dnd";
 import { TaskForm } from "@/components/tasks/todo/TaskForm";
 import { TaskRow } from "@/components/tasks/todo/TaskRow";
+import { BillPanel } from "./BillPanel";
+import { DayOffMenu } from "./DayOffMenu";
 import { type EventDefaults, EventForm } from "./EventForm";
 import { MonthView } from "./MonthView";
 import { SummaryCard, UpcomingCard } from "./SideCards";
@@ -66,10 +69,11 @@ type Panel =
   | { mode: "edit"; event: CalendarEvent }
   | { mode: "day"; day: string }
   | { mode: "task"; task: Task }
+  | { mode: "bill"; id: string }
   | { mode: "settings" }
   | null;
 
-type Data = { occurrences: Occurrence[]; tasks: Task[]; daysOff: DayOff[] };
+type Data = { occurrences: Occurrence[]; tasks: Task[]; daysOff: DayOff[]; bills: Bill[] };
 
 const panelCard = `flex flex-col gap-4 p-5 ${panel}`;
 const round =
@@ -115,9 +119,14 @@ export function CalendarModule() {
       todoApi.tasks(first, last),
       calendarApi.daysOff(),
       calendarApi.summary(month, today),
-    ]).then(([occurrences, tasks, daysOff, sum]) => {
+      // Without Budget the calendar still works; say that the bills are missing.
+      calendarApi.bills(first, last).catch((e: Error) => {
+        setActionError(`Could not load your bills: ${e.message}`);
+        return [] as Bill[];
+      }),
+    ]).then(([occurrences, tasks, daysOff, sum, bills]) => {
       if (request !== latest.current) return;
-      setData({ occurrences, tasks: tasks.map((t) => unsaved.current.get(t.id)?.(t) ?? t), daysOff });
+      setData({ occurrences, tasks: tasks.map((t) => unsaved.current.get(t.id)?.(t) ?? t), daysOff, bills });
       setSummary(sum);
     });
   }, [first, last, month, today]);
@@ -211,6 +220,21 @@ export function CalendarModule() {
     actOnTask(task, (t) => ({ ...t, planned_date: day }), () => todoApi.updateTask(task.id, { planned_date: day }));
   }
 
+  async function setDayOff(day: string, kind: AbsenceKind | null) {
+    setActionError(null);
+    try {
+      await calendarApi.setDayOff(day, kind);
+      await reload();
+    } catch (e) {
+      setActionError((e as Error).message);
+    }
+  }
+
+  async function payBill(bill: Bill, paid: boolean) {
+    await calendarApi.payBill(bill.id, paid, localToday());
+    await reload();
+  }
+
   async function saveTask(input: TaskInput) {
     if (panel?.mode !== "task") return;
     await todoApi.updateTask(panel.task.id, input);
@@ -246,6 +270,11 @@ export function CalendarModule() {
       </div>
     );
   }
+
+  const bills = data?.bills ?? [];
+  const tasks = withoutReminders(data?.tasks ?? [], bills);
+  const openBill = (bill: Bill) => setPanel({ mode: "bill", id: bill.id });
+  const shownBill = panel?.mode === "bill" ? bills.find((b) => b.id === panel.id) : undefined;
 
   return (
     <DragProvider onDrop={moveTask}>
@@ -313,7 +342,9 @@ export function CalendarModule() {
               month={cursor}
               today={today}
               occurrences={data.occurrences}
-              tasks={data.tasks}
+              tasks={tasks}
+              bills={bills}
+              onOpenBill={openBill}
               daysOff={data.daysOff}
               onCreate={(day) => setPanel({ mode: "new", defaults: { date: day } })}
               onOpen={(o) => openEvent(o.id)}
@@ -328,7 +359,9 @@ export function CalendarModule() {
               days={view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(first, i)) : [cursor]}
               today={today}
               occurrences={data.occurrences}
-              tasks={data.tasks}
+              tasks={tasks}
+              bills={bills}
+              onOpenBill={openBill}
               daysOff={data.daysOff}
               onToggleTask={toggleTask}
               onOpenTask={(task) => setPanel({ mode: "task", task })}
@@ -338,6 +371,7 @@ export function CalendarModule() {
               onOpen={(o) => openEvent(o.id)}
               onMove={move}
               onShowDay={view === "week" ? showDay : undefined}
+              onSetDayOff={setDayOff}
             />
           )}
           {!data && (
@@ -390,13 +424,21 @@ export function CalendarModule() {
               day={panel.day}
               today={today}
               occurrences={onDay(data?.occurrences ?? [], panel.day)}
-              tasks={(data?.tasks ?? []).filter((t) => t.planned_date === panel.day)}
+              tasks={tasks.filter((t) => t.planned_date === panel.day)}
+              bills={bills.filter((b) => b.due_date === panel.day)}
+              onOpenBill={openBill}
               onToggleTask={toggleTask}
               onOpenTask={(task) => setPanel({ mode: "task", task })}
               onOpen={(o) => openEvent(o.id)}
               onAdd={() => setPanel({ mode: "new", defaults: { date: panel.day } })}
+              dayOff={dayOffOn(data?.daysOff ?? [], panel.day)}
+              onSetDayOff={(kind) => setDayOff(panel.day, kind)}
               onClose={() => setPanel(null)}
             />
+          ) : shownBill ? (
+            <aside aria-label="Bill" className={panelCard}>
+              <BillPanel key={shownBill.id} bill={shownBill} onPay={(paid) => payBill(shownBill, paid)} onClose={() => setPanel(null)} />
+            </aside>
           ) : panel?.mode === "settings" ? (
             <>
               <button type="button" onClick={() => setPanel(null)} className={`${secondary} self-start`}>
@@ -425,11 +467,15 @@ type DayPanelProps = {
   onToggleTask: (task: Task) => void;
   onOpenTask: (task: Task) => void;
   onOpen: (o: Occurrence) => void;
+  bills: Bill[];
+  onOpenBill: (bill: Bill) => void;
   onAdd: () => void;
+  dayOff?: DayOff;
+  onSetDayOff: (kind: AbsenceKind | null) => void;
   onClose: () => void;
 };
 
-function DayPanel({ day, today, occurrences, tasks, onToggleTask, onOpenTask, onOpen, onAdd, onClose }: DayPanelProps) {
+function DayPanel({ day, today, occurrences, tasks, onToggleTask, onOpenTask, onOpen, bills, onOpenBill, onAdd, onClose, dayOff, onSetDayOff }: DayPanelProps) {
   return (
     <aside aria-label={longDay(day)} className={panelCard}>
       <header className="flex items-baseline justify-between">
@@ -438,7 +484,10 @@ function DayPanel({ day, today, occurrences, tasks, onToggleTask, onOpenTask, on
           ×
         </button>
       </header>
-      {occurrences.length === 0 && tasks.length === 0 ? (
+      <div>
+        <DayOffMenu day={longDay(day)} off={dayOff} onChange={onSetDayOff} />
+      </div>
+      {occurrences.length + tasks.length + bills.length === 0 ? (
         <p className="text-sm text-[#6e6e73]">Nothing planned.</p>
       ) : (
         <ul className="flex flex-col">
@@ -453,6 +502,19 @@ function DayPanel({ day, today, occurrences, tasks, onToggleTask, onOpenTask, on
                     {o.location && ` · ${o.location}`}
                   </span>
                 </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {bills.length > 0 && (
+        <ul aria-label="Bills" className="flex flex-col">
+          {bills.map((bill) => (
+            <li key={bill.id}>
+              <button type="button" onClick={() => onOpenBill(bill)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm hover:bg-[#f7f7f9] dark:hover:bg-zinc-800/60">
+                <span aria-hidden>{bill.status === "paid" ? "✓" : "💸"}</span>
+                <span className={`min-w-0 flex-1 truncate font-medium text-stone-800 dark:text-zinc-100 ${bill.status === "paid" ? "line-through opacity-60" : ""}`}>{bill.name}</span>
+                <span className="text-xs text-[#6e6e73] tabular-nums dark:text-zinc-400">{billAmount(bill)}</span>
               </button>
             </li>
           ))}

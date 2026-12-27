@@ -78,3 +78,16 @@ export type SuggestResult = { suggestions: Suggestion[]; events: number; warning
 export type EventDraft = Pick<EventInput, "title" | "start_date" | "end_date" | "start_time" | "end_time" | "recurrence" | "color" | "location" | "notes">;
 
 export type EventParseResult = { events: EventDraft[]; warnings: string[] };
+
+/** A bill (negative amount) or expected income of the Budget app, on its due date. */
+export type Bill = {
+  id: string;
+  name: string;
+  due_date: string;
+  /** Money as text, e.g. "-2500.00". */
+  amount: string;
+  currency: string;
+  status: "planned" | "paid";
+  ledger_name: string;
+  shared: boolean;
+};

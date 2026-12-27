@@ -15,6 +15,7 @@ import type {
   Category,
   CategoryInput,
   ConfirmRow,
+  LeaveInput,
   Ledger,
   MonthSummary,
   Occurrence,
@@ -169,6 +170,11 @@ export const budgetApi = {
   deleteIncome: (id: string) => api<IncomePlan>(`/budget/income-items/${id}${query({ today: today() })}`, json("DELETE")),
   setAbsence: (year: number, absence: Absence) =>
     api<IncomePlan>(`/budget/income-plans/${year}/absences${query({ today: today() })}`, json("PUT", absence)),
+  /** Leave goes to the calendar, so the whole app knows about it. */
+  addLeave: (year: number, input: LeaveInput) =>
+    api<IncomePlan>(`/budget/income-plans/${year}/days-off${query({ today: today() })}`, json("POST", input)),
+  deleteLeave: (year: number, id: string) =>
+    api<IncomePlan>(`/budget/income-plans/${year}/days-off/${id}${query({ today: today() })}`, json("DELETE")),
   copyIncome: (year: number, source: number) =>
     api<IncomePlan>(`/budget/income-plans/${year}/copy-from/${source}${query({ today: today() })}`, json("POST")),
   setContribution: (ledgerId: string, year: number, percent: string | null) =>

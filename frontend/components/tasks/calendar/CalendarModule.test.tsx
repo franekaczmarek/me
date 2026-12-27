@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CalendarEvent, Occurrence, Summary } from "@/lib/tasks/calendar/types";
+import type { Bill, CalendarEvent, Occurrence, Summary } from "@/lib/tasks/calendar/types";
 import type { Task } from "@/lib/tasks/todo/types";
 import { CalendarModule } from "./CalendarModule";
 
@@ -11,6 +11,9 @@ const calendarApi = vi.hoisted(() => ({
   daysOff: vi.fn(),
   addDayOff: vi.fn(),
   deleteDayOff: vi.fn(),
+  setDayOff: vi.fn(),
+  bills: vi.fn(),
+  payBill: vi.fn(),
   occurrences: vi.fn(),
   event: vi.fn(),
   createEvent: vi.fn(),
@@ -91,8 +94,9 @@ beforeEach(() => {
   todoApi.reopenTask.mockResolvedValue(wine);
   todoApi.deleteTask.mockResolvedValue(undefined);
   calendarApi.occurrences.mockResolvedValue([occurrence(doctor, "2026-10-14"), occurrence(birthday, "2026-10-25")]);
-  calendarApi.daysOff.mockResolvedValue([{ id: "d1", start_date: "2026-10-30", end_date: "2026-10-30", label: "Holiday" }]);
+  calendarApi.daysOff.mockResolvedValue([{ id: "d1", start_date: "2026-10-30", end_date: "2026-10-30", label: "Holiday", kind: "day_off" }]);
   calendarApi.summary.mockResolvedValue(summary);
+  calendarApi.bills.mockResolvedValue([]);
   calendarApi.event.mockImplementation(async (id: string) => (id === "e1" ? birthday : doctor));
   calendarApi.createEvent.mockResolvedValue(doctor);
   calendarApi.saveEvent.mockResolvedValue(doctor);
@@ -372,5 +376,41 @@ describe("CalendarModule", () => {
     expect(calendarApi.applySuggestions).toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(calendarApi.occurrences).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a bill once, on its due date, and pays it", async () => {
+    const rent: Bill = { id: "rent", name: "Rent", due_date: "2026-10-15", amount: "-2500.00", currency: "PLN", status: "planned", ledger_name: "Home", shared: true };
+    const reminder = { ...wine, id: "r1", title: "Pay Rent", source_event_id: null, source_app: "budget", source_ref: "rent" };
+    const other = { ...reminder, id: "r2", title: "Pay Gas", source_ref: "gas" }; // due outside the shown days
+    todoApi.tasks.mockResolvedValue([wine, reminder, other]);
+    calendarApi.bills.mockResolvedValue([rent]);
+    calendarApi.payBill.mockResolvedValue(undefined);
+    render(<CalendarModule />);
+    await userEvent.click(await within(await findGrid()).findByRole("button", { name: /^Rent, 2.?500,00.zł, to pay$/ }));
+    expect(within(grid()).queryByText("Pay Rent")).not.toBeInTheDocument();
+    expect(within(grid()).getByText("Pay Gas")).toBeInTheDocument();
+
+    const panel = screen.getByRole("complementary", { name: "Bill" });
+    expect(within(panel).getByText("👥 Home")).toBeInTheDocument();
+    calendarApi.bills.mockResolvedValue([{ ...rent, status: "paid" }]);
+    await userEvent.click(within(panel).getByRole("button", { name: "Mark paid" }));
+    expect(calendarApi.payBill).toHaveBeenCalledWith("rent", true, "2026-10-11");
+    await userEvent.click(await within(panel).findByRole("button", { name: "Undo" }));
+    expect(calendarApi.payBill).toHaveBeenLastCalledWith("rent", false, "2026-10-11");
+  });
+
+  it("shows the calendar and says so when bills can't be loaded or paid", async () => {
+    calendarApi.bills.mockRejectedValueOnce(new Error("down"));
+    render(<CalendarModule />);
+    expect(await within(await findGrid()).findByRole("button", { name: "Doctor, 15:30" })).toBeInTheDocument();
+    expect(screen.getByText("Could not load your bills: down")).toBeInTheDocument();
+  });
+
+  it("marks a day of the day list as sick", async () => {
+    calendarApi.setDayOff.mockResolvedValue(undefined);
+    localStorage.setItem("me.calendar.view", "day");
+    render(<CalendarModule />);
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: /Day off or sick/ }), "Sick leave");
+    expect(calendarApi.setDayOff).toHaveBeenCalledWith("2026-10-11", "sick");
   });
 });

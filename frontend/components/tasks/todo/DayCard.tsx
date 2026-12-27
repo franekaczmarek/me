@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { DayOffMenu } from "@/components/tasks/calendar/DayOffMenu";
 import { ROUTES } from "@/lib/apps";
+import type { AbsenceKind } from "@/lib/tasks/calendar/api";
 import { dayTitle, formatMinutes } from "@/lib/tasks/todo/format";
 import type { Day, Task } from "@/lib/tasks/todo/types";
 import { useIsOver } from "./dnd";
@@ -16,11 +18,12 @@ type Props = {
   onMove: (task: Task, plannedDate: string | null) => void;
   onSkip: (task: Task) => void;
   onAdd: (title: string, plannedDate: string) => Promise<void>;
+  onSetDayOff: (day: string, kind: AbsenceKind | null) => void;
   ref?: React.Ref<HTMLElement>;
 };
 
 /** One day: name + date, how full it is, its tasks and a quick-add line. */
-export function DayCard({ day, today, onToggle, onOpen, onMove, onSkip, onAdd, ref }: Props) {
+export function DayCard({ day, today, onToggle, onOpen, onMove, onSkip, onAdd, onSetDayOff, ref }: Props) {
   // Tasks marked not done leave the card at once.
   const tasks = day.tasks.filter((t) => t.status !== "missed");
   const { name, date } = dayTitle(day.date, today);
@@ -53,10 +56,8 @@ export function DayCard({ day, today, onToggle, onOpen, onMove, onSkip, onAdd, r
           {day.is_overdue && (
             <span className="rounded-md bg-[#ff6b57] px-1.5 py-0.5 text-[11px] font-semibold text-white">Not done</span>
           )}
-          {!day.is_work_day && !day.is_overdue && (
-            <span className="rounded-md bg-[#fdf3d8] px-1.5 py-0.5 text-[11px] font-medium text-[#8a6610] dark:bg-[#3a3016] dark:text-[#f2d27a]">
-              Day off
-            </span>
+          {!day.is_overdue && (
+            <DayOffMenu day={name} off={day.day_off} free={!day.is_work_day} onChange={(kind) => onSetDayOff(day.date, kind)} />
           )}
         </div>
         <div className="ml-auto flex items-center gap-2 text-xs text-[#6e6e73] dark:text-zinc-400">

@@ -45,3 +45,11 @@ export function weekTitle(first: string, last: string): string {
 
 /** "Wednesday, 14 October 2026" */
 export const fullDay = (day: string) => FULL_DAY.format(parseDay(day));
+
+/** "2 500,00 zł" (without the minus of a bill); `short` drops the grosze and the currency for tight spaces. */
+export function billAmount(bill: { amount: string; currency: string }, short = false): string {
+  const value = Math.abs(Number(bill.amount));
+  return short
+    ? new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 0 }).format(value)
+    : new Intl.NumberFormat("pl-PL", { style: "currency", currency: bill.currency }).format(value);
+}

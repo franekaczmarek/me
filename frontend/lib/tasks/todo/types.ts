@@ -57,6 +57,8 @@ export type Day = {
   /** A past day that still has undone tasks. */
   is_overdue: boolean;
   is_work_day: boolean;
+  /** Leave, holiday or sickness on this day (null on a normal weekend). */
+  day_off?: { kind: "day_off" | "sick" | "unpaid"; label: string } | null;
   capacity_min: number;
   planned_min: number;
   /** Task time taken by calendar events (outside work hours on a work day). */

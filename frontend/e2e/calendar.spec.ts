@@ -40,16 +40,24 @@ test("a user sets work days and a day off, and the to-do list follows", async ({
     const today = page.getByRole("region", { name: /^Today/ });
     await expect(today.getByText(/of 2h$/)).toBeVisible();
     const tomorrow = page.getByRole("region", { name: /^Tomorrow/ });
-    await expect(tomorrow.getByText("Day off")).toBeVisible();
+    await expect(tomorrow.getByText("E2E day off")).toBeVisible();
+    // Sick instead: no time for tasks. Then a normal day again.
+    const kind = tomorrow.getByRole("combobox", { name: /Day off or sick/ });
+    await kind.selectOption("Sick leave");
+    await expect(tomorrow.getByText(/of 0m$/)).toBeVisible();
+    await kind.selectOption("Normal day");
+    await expect(tomorrow.getByText(/of 2h$/)).toBeVisible();
+    await kind.selectOption("Paid day off");
+    await expect(tomorrow.getByText("🌴 Day off")).toBeVisible();
 
     await page.getByRole("link", { name: "Calendar" }).click();
     await page.getByRole("button", { name: "Work schedule and days off" }).click();
-    await daysOff.getByRole("button", { name: /Remove E2E day off/ }).click();
+    await daysOff.getByRole("button", { name: /Remove Day off/ }).first().click();
     await expect(daysOff.getByText("E2E day off")).toBeHidden();
   } finally {
     await api.put("/calendar/work-schedule", original);
-    const all: { id: string; label: string }[] = await (await api.get("/calendar/days-off")).json();
-    for (const d of all.filter((d) => d.label === "E2E day off")) await api.delete(`/calendar/days-off/${d.id}`);
+    const all: { id: string; start_date: string }[] = await (await api.get("/calendar/days-off")).json();
+    for (const d of all.filter((d) => d.start_date === localDay(1))) await api.delete(`/calendar/days-off/${d.id}`);
   }
 });
 
@@ -313,5 +321,37 @@ test("a user puts a calendar event on the life timeline", async ({ page, request
       await api.delete(`/calendar/events/${e.id}`);
       if (e.timeline_event_id) await api.delete(`/timeline/events/${e.timeline_event_id}`);
     }
+  }
+});
+
+test("a bill shows on its due date, is paid there, and To-do and Budget follow", async ({ page, request }) => {
+  await logIn(page);
+  const api = await apiClient(page, request);
+  const name = `e2e-${Date.now()} rent`;
+  const ledger = (await (await api.get("/budget/ledgers")).json()).find((b: { shared: boolean }) => !b.shared);
+  const account = await (await api.post(`/budget/ledgers/${ledger.id}/accounts`, { name: `${name} account`, opening_balance: "3000" })).json();
+  const bill = await (
+    await api.post(`/budget/ledgers/${ledger.id}/recurring?today=${localDay()}`, { name, amount: "-2500", account_id: account.id, starts_on: localDay(1), frequency: "yearly", lead_days: 0 })
+  ).json();
+  const reminder = async () =>
+    (await (await api.get(`/todo/tasks?start=${localDay()}&end=${localDay(2)}`)).json()).find((t: { title: string }) => t.title.includes(name));
+
+  try {
+    await page.goto("/tasks/calendar");
+    await page.getByRole("button", { name: "Day", exact: true }).click();
+    await page.getByRole("button", { name: "Next day" }).click();
+    await page.getByRole("button", { name: new RegExp(`^${name}, .*to pay$`) }).click();
+    const panel = page.getByRole("complementary", { name: "Bill" });
+    await panel.getByRole("button", { name: "Mark paid" }).click();
+    await expect(panel.getByRole("button", { name: "Undo" })).toBeVisible();
+    expect((await reminder()).status).toBe("done");
+    await panel.getByRole("button", { name: "Undo" }).click();
+    await expect(panel.getByRole("button", { name: "Mark paid" })).toBeVisible();
+    expect((await reminder()).status).toBe("open");
+  } finally {
+    await api.delete(`/budget/recurring/${bill.id}`);
+    const { items } = await (await api.get(`/budget/ledgers/${ledger.id}/transactions?account_id=${account.id}`)).json();
+    for (const t of items) await api.delete(`/budget/transactions/${t.id}`);
+    await api.delete(`/budget/accounts/${account.id}`);
   }
 });

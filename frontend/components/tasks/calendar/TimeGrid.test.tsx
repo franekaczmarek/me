@@ -61,7 +61,7 @@ const wine = {
 };
 
 function setup(occurrences = [doctor, trip]) {
-  const props = { onCreate: vi.fn(), onOpen: vi.fn(), onMove: vi.fn(), onShowDay: vi.fn(), onToggleTask: vi.fn(), onOpenTask: vi.fn() };
+  const props = { onCreate: vi.fn(), onOpen: vi.fn(), onMove: vi.fn(), onShowDay: vi.fn(), onToggleTask: vi.fn(), onOpenTask: vi.fn(), onSetDayOff: vi.fn(), onOpenBill: vi.fn() };
   render(
     <DragProvider onDrop={vi.fn()}>
     <TimeGrid
@@ -69,7 +69,8 @@ function setup(occurrences = [doctor, trip]) {
       today="2026-10-14"
       occurrences={occurrences}
       tasks={[wine]}
-      daysOff={[{ id: "d1", start_date: "2026-10-17", end_date: "2026-10-17", label: "Holiday" }]}
+      bills={[]}
+      daysOff={[{ id: "d1", start_date: "2026-10-17", end_date: "2026-10-17", label: "Holiday", kind: "day_off" }]}
       workStart={540}
       workEnd={1020}
       {...props}
@@ -163,5 +164,12 @@ describe("TimeGrid", () => {
     await userEvent.click(within(row).getByRole("button", { name: "Task: Buy wine" }));
     expect(props.onOpenTask).toHaveBeenCalledWith(wine);
     expect(row.querySelector('[data-drop-date="2026-10-13"]')).not.toBeNull();
+  });
+
+  it("marks a day sick from its header", async () => {
+    const { onSetDayOff } = setup();
+    fireEvent.change(screen.getByRole("combobox", { name: "Day off or sick on Wednesday 14 October" }), { target: { value: "sick" } });
+    expect(onSetDayOff).toHaveBeenCalledWith("2026-10-14", "sick");
+    expect(screen.getByRole("combobox", { name: "Day off or sick on Saturday 17 October" })).toHaveValue("day_off");
   });
 });
